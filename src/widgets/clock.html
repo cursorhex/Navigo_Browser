@@ -1,0 +1,826 @@
+<!-- clock.html -->
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Clock widget</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+  href="https://fonts.googleapis.com/css2?family=Manrope:wght@600&display=swap"
+  rel="stylesheet"
+>
+
+<style>
+  *{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+  }
+
+  :root{
+    --clock-size:170px;
+  }
+
+  html,
+  body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  #clock{
+    position:relative;
+
+    width:var(--clock-size);
+    height:var(--clock-size);
+
+    border-radius:16%;
+    overflow:hidden;
+
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+
+    /* vetro interno: parte spento al boot, dissolve dentro su glassIn */
+    -webkit-backdrop-filter:
+      blur(0px)
+      saturate(1);
+    backdrop-filter:
+      blur(0px)
+      saturate(1);
+    transition:
+      -webkit-backdrop-filter .6s ease,
+      backdrop-filter .6s ease;
+
+    border:0;
+
+    box-shadow:
+      0 4px 14px
+      rgba(0,0,0,.045);
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    transform:translateZ(0);
+  }
+
+  #clock.glass{
+    -webkit-backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+    backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+  }
+
+  #clock::before{
+    content:'';
+
+    position:absolute;
+    inset:0;
+
+    border-radius:inherit;
+
+    pointer-events:none;
+
+    background:
+      radial-gradient(
+        circle at 28% 12%,
+        rgba(255,255,255,.12),
+        transparent 46%
+      );
+
+    opacity:.6;
+  }
+
+  #tickring{
+    position:absolute;
+    inset:0;
+
+    width:100%;
+    height:100%;
+
+    z-index:1;
+
+    pointer-events:none;
+  }
+
+  #tickring line{
+    stroke:#fff;
+
+    stroke-width:2.15;
+    stroke-linecap:round;
+
+    vector-effect:
+      non-scaling-stroke;
+  }
+
+  #clocktime{
+    position:relative;
+
+    z-index:2;
+
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--clock-size) * .34);
+
+    line-height:.9;
+
+    font-weight:600;
+
+    letter-spacing:
+      calc(var(--clock-size) * -.032);
+
+    color:
+      rgba(255,255,255,.66);
+
+    font-variant-numeric:
+      proportional-nums;
+
+    font-feature-settings:
+      "pnum" 1;
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    white-space:nowrap;
+
+    transform:
+      translateY(-.5%);
+
+    transform-origin:center;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="clock">
+
+  <svg
+    id="tickring"
+    viewBox="0 0 220 220"
+    aria-hidden="true">
+  </svg>
+
+  <div id="clocktime">
+    --:--
+  </div>
+
+</div>
+
+<script>
+(() => {
+
+  const tickRing =
+    document.getElementById(
+      'tickring'
+    );
+
+  const SIZE =
+    220;
+
+  const INSET =
+    13;
+
+  const CORNER =
+    31;
+
+  const TICK_LEN =
+    8.5;
+
+  const TICK_COUNT =
+    60;
+
+
+  const edgeLeft =
+    INSET;
+
+  const edgeTop =
+    INSET;
+
+  const edgeRight =
+    SIZE -
+    INSET;
+
+  const edgeBottom =
+    SIZE -
+    INSET;
+
+
+  const straight =
+    (
+      edgeRight -
+      edgeLeft
+    )
+    -
+    2 *
+    CORNER;
+
+
+  const arc =
+    Math.PI *
+    CORNER /
+    2;
+
+
+  const perimeter =
+    4 *
+    straight
+    +
+    4 *
+    arc;
+
+
+  const segments = [
+
+    {
+      type:'line',
+      len:straight,
+      side:'top'
+    },
+
+    {
+      type:'arc',
+      len:arc,
+      corner:'tr'
+    },
+
+    {
+      type:'line',
+      len:straight,
+      side:'right'
+    },
+
+    {
+      type:'arc',
+      len:arc,
+      corner:'br'
+    },
+
+    {
+      type:'line',
+      len:straight,
+      side:'bottom'
+    },
+
+    {
+      type:'arc',
+      len:arc,
+      corner:'bl'
+    },
+
+    {
+      type:'line',
+      len:straight,
+      side:'left'
+    },
+
+    {
+      type:'arc',
+      len:arc,
+      corner:'tl'
+    }
+
+  ];
+
+
+  function pointAt(distance){
+
+    let d =
+      distance;
+
+
+    for(const seg of segments){
+
+      if(d <= seg.len){
+
+        const u =
+          seg.len
+            ?
+            d / seg.len
+            :
+            0;
+
+
+        if(seg.type === 'line'){
+
+          if(seg.side === 'top'){
+
+            return{
+
+              x:
+                edgeLeft +
+                CORNER +
+                straight * u,
+
+              y:
+                edgeTop,
+
+              nx:0,
+
+              ny:1
+
+            };
+
+          }
+
+
+          if(seg.side === 'right'){
+
+            return{
+
+              x:
+                edgeRight,
+
+              y:
+                edgeTop +
+                CORNER +
+                straight * u,
+
+              nx:-1,
+
+              ny:0
+
+            };
+
+          }
+
+
+          if(seg.side === 'bottom'){
+
+            return{
+
+              x:
+                edgeRight -
+                CORNER -
+                straight * u,
+
+              y:
+                edgeBottom,
+
+              nx:0,
+
+              ny:-1
+
+            };
+
+          }
+
+
+          return{
+
+            x:
+              edgeLeft,
+
+            y:
+              edgeBottom -
+              CORNER -
+              straight * u,
+
+            nx:1,
+
+            ny:0
+
+          };
+
+        }
+
+
+        let cx;
+
+        let cy;
+
+        let a0;
+
+
+        if(seg.corner === 'tr'){
+
+          cx =
+            edgeRight -
+            CORNER;
+
+          cy =
+            edgeTop +
+            CORNER;
+
+          a0 =
+            -Math.PI / 2;
+
+        }
+
+        else if(seg.corner === 'br'){
+
+          cx =
+            edgeRight -
+            CORNER;
+
+          cy =
+            edgeBottom -
+            CORNER;
+
+          a0 =
+            0;
+
+        }
+
+        else if(seg.corner === 'bl'){
+
+          cx =
+            edgeLeft +
+            CORNER;
+
+          cy =
+            edgeBottom -
+            CORNER;
+
+          a0 =
+            Math.PI / 2;
+
+        }
+
+        else{
+
+          cx =
+            edgeLeft +
+            CORNER;
+
+          cy =
+            edgeTop +
+            CORNER;
+
+          a0 =
+            Math.PI;
+
+        }
+
+
+        const a =
+          a0 +
+          u *
+          Math.PI /
+          2;
+
+
+        const ox =
+          Math.cos(
+            a
+          );
+
+
+        const oy =
+          Math.sin(
+            a
+          );
+
+
+        return{
+
+          x:
+            cx +
+            ox *
+            CORNER,
+
+          y:
+            cy +
+            oy *
+            CORNER,
+
+          nx:
+            -ox,
+
+          ny:
+            -oy
+
+        };
+
+      }
+
+
+      d -=
+        seg.len;
+
+    }
+
+
+    return pointAt(
+      0
+    );
+
+  }
+
+
+  const NS =
+    'http://www.w3.org/2000/svg';
+
+
+  const tickEls =
+    [];
+
+
+  for(
+    let i = 0;
+    i < TICK_COUNT;
+    i++
+  ){
+
+    const p =
+      pointAt(
+        (
+          i +
+          .5
+        )
+        *
+        perimeter /
+        TICK_COUNT
+      );
+
+
+    const line =
+      document.createElementNS(
+        NS,
+        'line'
+      );
+
+
+    line.setAttribute(
+      'x1',
+      p.x
+    );
+
+
+    line.setAttribute(
+      'y1',
+      p.y
+    );
+
+
+    line.setAttribute(
+      'x2',
+      p.x +
+      p.nx *
+      TICK_LEN
+    );
+
+
+    line.setAttribute(
+      'y2',
+      p.y +
+      p.ny *
+      TICK_LEN
+    );
+
+
+    line.style.opacity =
+      .17;
+
+
+    tickRing.appendChild(
+      line
+    );
+
+
+    tickEls.push(
+      line
+    );
+
+  }
+
+
+  function circularDistance(
+    a,
+    b,
+    count
+  ){
+
+    let d =
+      a - b;
+
+
+    d =
+      (
+        (
+          d +
+          count / 2
+        )
+        %
+        count
+        +
+        count
+      )
+      %
+      count
+      -
+      count / 2;
+
+
+    return d;
+
+  }
+
+
+  function animateTicks(){
+
+    const now =
+      new Date();
+
+
+    const seconds =
+      now.getSeconds() +
+      now.getMilliseconds() /
+      1000;
+
+
+    const head =
+      seconds %
+      TICK_COUNT;
+
+
+    for(
+      let i = 0;
+      i < tickEls.length;
+      i++
+    ){
+
+      const d =
+        circularDistance(
+          i,
+          head,
+          TICK_COUNT
+        );
+
+
+      let opacity =
+        .16;
+
+
+      if(
+        d <= 0 &&
+        d > -10
+      ){
+
+        const trail =
+          1 -
+          Math.abs(d) /
+          10;
+
+
+        opacity +=
+          trail *
+          .56;
+
+      }
+
+
+      const headGlow =
+        Math.exp(
+          -(d * d) /
+          1.8
+        );
+
+
+      opacity +=
+        headGlow *
+        .25;
+
+
+      tickEls[i]
+        .style
+        .opacity =
+          Math.min(
+            .92,
+            opacity
+          )
+          .toFixed(
+            3
+          );
+
+    }
+
+
+    requestAnimationFrame(
+      animateTicks
+    );
+
+  }
+
+
+  requestAnimationFrame(
+    animateTicks
+  );
+
+
+  const clockEl =
+    document.getElementById(
+      'clocktime'
+    );
+
+
+  function tickClock(){
+
+    const d =
+      new Date();
+
+
+    const t =
+      String(
+        d.getHours()
+      )
+      .padStart(
+        2,
+        '0'
+      )
+      +
+      ':'
+      +
+      String(
+        d.getMinutes()
+      )
+      .padStart(
+        2,
+        '0'
+      );
+
+
+    if(
+      clockEl.textContent !==
+      t
+    ){
+
+      clockEl.textContent =
+        t;
+
+    }
+
+  }
+
+
+  tickClock();
+
+
+  const delay =
+    60000 -
+    (
+      Date.now() %
+      60000
+    );
+
+
+  setTimeout(
+    () => {
+
+      tickClock();
+
+
+      setInterval(
+        tickClock,
+        60000
+      );
+
+    },
+    delay
+  );
+
+})();
+</script>
+<script>
+  // Vetro interno: parte spento e dissolve dentro su glassIn della home.
+  (function(){
+    const w = document.getElementById('clock');
+    const on = () => w.classList.add('glass');
+    window.addEventListener('message', e => {
+      if (e && e.data && e.data.cmd === 'glassIn') on();
+    });
+    setTimeout(on, 6000);
+  })();
+  // Scala tutto con l'iframe (resize da edit mode home).
+  (function(){
+    const ro = new ResizeObserver(es => {
+      const r = document.body.getBoundingClientRect();
+      const s = Math.max(96, Math.min(r.width, r.height));
+      document.documentElement.style.setProperty('--clock-size', s + 'px');
+    });
+    ro.observe(document.body);
+  })();
+</script>
+
+</body>
+</html>
