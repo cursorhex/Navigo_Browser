@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Calendar widget</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+  href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap"
+  rel="stylesheet"
+>
+
+<style>
+  *{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+  }
+
+  :root{
+    --widget-size:170px;
+  }
+
+  html,
+  body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  #widget{
+    position:relative;
+
+    width:var(--widget-size);
+    height:var(--widget-size);
+
+    border-radius:16%;
+    overflow:hidden;
+
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+
+    /* vetro interno: parte spento al boot, dissolve dentro su glassIn */
+    -webkit-backdrop-filter:
+      blur(0px)
+      saturate(1);
+    backdrop-filter:
+      blur(0px)
+      saturate(1);
+    transition:
+      -webkit-backdrop-filter .6s ease,
+      backdrop-filter .6s ease;
+
+    border:0;
+
+    box-shadow:
+      0 4px 14px
+      rgba(0,0,0,.045);
+
+    transform:translateZ(0);
+  }
+
+  #widget.glass{
+    -webkit-backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+    backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+  }
+
+  #widget::before{
+    content:'';
+
+    position:absolute;
+    inset:0;
+
+    border-radius:inherit;
+
+    pointer-events:none;
+
+    background:
+      radial-gradient(
+        circle at 28% 12%,
+        rgba(255,255,255,.12),
+        transparent 46%
+      );
+
+    opacity:.6;
+  }
+
+  #calendar{
+    position:absolute;
+    inset:0;
+
+    z-index:2;
+
+    display:grid;
+    place-items:center;
+  }
+
+  #calendarcontent{
+    width:100%;
+
+    display:flex;
+    flex-direction:column;
+
+    align-items:center;
+    justify-content:center;
+
+    transform:
+      translateY(-1px);
+  }
+
+  #calendarhead{
+    width:100%;
+
+    display:flex;
+
+    align-items:baseline;
+    justify-content:center;
+
+    gap:3px;
+
+    margin-bottom:2px;
+
+    white-space:nowrap;
+
+    text-align:center;
+  }
+
+  #weekday,
+  #month{
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .145);
+
+    line-height:1;
+
+    font-weight:600;
+
+    letter-spacing:
+      calc(var(--widget-size) * -.006);
+
+    font-style:normal;
+
+    font-synthesis:none;
+  }
+
+  #weekday{
+    color:
+      rgba(255,82,76,.72);
+  }
+
+  #month{
+    color:
+      rgba(255,255,255,.42);
+  }
+
+  #day{
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .53);
+
+    line-height:.88;
+
+    font-weight:600;
+
+    letter-spacing:
+      calc(var(--widget-size) * -.025);
+
+    color:
+      rgba(255,255,255,.66);
+
+    font-variant-numeric:
+      proportional-nums;
+
+    font-feature-settings:
+      "pnum" 1;
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    white-space:nowrap;
+
+    text-align:center;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="widget">
+
+  <div id="calendar">
+
+    <div id="calendarcontent">
+
+      <div id="calendarhead">
+
+        <span id="weekday">
+          ---
+        </span>
+
+        <span id="month">
+          ---
+        </span>
+
+      </div>
+
+      <div id="day">
+        --
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+(() => {
+
+  const weekdayEl =
+    document.getElementById(
+      'weekday'
+    );
+
+  const monthEl =
+    document.getElementById(
+      'month'
+    );
+
+  const dayEl =
+    document.getElementById(
+      'day'
+    );
+
+
+  function updateCalendar(){
+
+    const now =
+      new Date();
+
+
+    weekdayEl.textContent =
+      new Intl.DateTimeFormat(
+        'en-US',
+        {
+          weekday:'short'
+        }
+      )
+      .format(
+        now
+      );
+
+
+    monthEl.textContent =
+      new Intl.DateTimeFormat(
+        'en-US',
+        {
+          month:'short'
+        }
+      )
+      .format(
+        now
+      );
+
+
+    dayEl.textContent =
+      String(
+        now.getDate()
+      );
+
+  }
+
+
+  updateCalendar();
+
+
+  setInterval(
+    updateCalendar,
+    60000
+  );
+
+})();
+</script>
+<script>
+  // Vetro interno: parte spento e dissolve dentro su glassIn della home.
+  (function(){
+    const w = document.getElementById('widget');
+    const on = () => w.classList.add('glass');
+    window.addEventListener('message', e => {
+      if (e && e.data && e.data.cmd === 'glassIn') on();
+    });
+    setTimeout(on, 6000);
+  })();
+  // Scala tutto con l'iframe (resize da edit mode home).
+  (function(){
+    const ro = new ResizeObserver(es => {
+      const r = document.body.getBoundingClientRect();
+      const s = Math.max(96, Math.min(r.width, r.height));
+      document.documentElement.style.setProperty('--widget-size', s + 'px');
+    });
+    ro.observe(document.body);
+  })();
+</script>
+
+</body>
+</html>
