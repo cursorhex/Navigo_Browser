@@ -1,3 +1,0 @@
-psutil>=6.1.0
-pyqt6-webengine>=6.7.0
-pyqt6>=6.7.1
