@@ -1,0 +1,1569 @@
+﻿<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<style>
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:400;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-400.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:500;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-500.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:600;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-600.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:700;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-700.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:800;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-800.woff2') format('woff2')}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#141417;color:#e8e8e8;
+    font:15px/1.5 Montserrat,Corbel,"Segoe UI Variable","Segoe UI",sans-serif;
+    display:flex;align-items:flex-start;justify-content:center;
+    user-select:none;-webkit-user-select:none;overflow:hidden;
+  }
+  /* Unica ancora top (mai ricentrare): entrare/uscire dall'edit non muove
+     nulla. Il margine imita la centratura ma e` fisso. */
+  .wrap{position:relative;width:100%;text-align:center;margin:max(70px,calc(50vh - 140px)) auto 0}
+  #baseglow{position:fixed;inset:0;pointer-events:none;background:#141417}
+  .bg{position:fixed;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;pointer-events:none;transform:scale(1.05);transition:opacity 1.4s ease,filter .7s ease}
+  #bgA{opacity:1}
+  #bgB{opacity:0}
+  #shade{position:fixed;inset:0;pointer-events:none;
+    background:linear-gradient(rgba(10,10,14,.62), rgba(10,10,14,.78));}
+  .wrap{position:relative;width:100%;text-align:center}
+  .hero{position:relative;display:block;height:300px;width:100%}
+  /* widget nascosti al boot: entrano dopo l'espansione con blur-dissolvenza.
+     A entrata finita il filter va RIMOSSO (non blur(0)): appiattirebbe il
+     compositing e ucciderebbe il backdrop-filter interno ai widget. */
+  .hero iframe{transition:opacity .6s ease,filter .6s ease}
+  .hero .wslot:nth-child(2) iframe{transition-delay:.1s}
+  .hero .wslot:nth-child(3) iframe{transition-delay:.2s}
+  body.boot .hero iframe{opacity:0;filter:blur(12px)}
+  body.boot .hero.ready iframe{filter:blur(0)}
+  body.boot .hero.ready iframe.widgetframe{opacity:1}
+  body.boot .hero.ready iframe.buddyframe{opacity:.7}
+  body.boot .hero.done iframe{opacity:1;filter:none;transition:none}
+  .widgetframe{width:170px;height:170px;border:0;pointer-events:none;background:transparent}
+  .widgetframe.click{pointer-events:auto}
+  .buddyframe{width:140px;height:140px;border:0;background:transparent;opacity:.7}
+  /* edit mode iOS: slot trascinabili, X, jiggle, drawer aggiunta */
+  .wslot{position:absolute;left:0;top:0}
+  body.laidout .wslot{transition:left .45s cubic-bezier(.2,.8,.3,1),top .45s cubic-bezier(.2,.8,.3,1),opacity .4s ease,transform .4s ease}
+  /* chat mode: sfondo blur, solo buddy in alto, pill in basso.
+     L'inline filter dello sharpen va battuto con !important. */
+  body.chat .bg{filter:blur(24px) brightness(.75) !important}
+  body.chat .wslot:not([data-w="buddy"]){opacity:0 !important;pointer-events:none !important;transform:scale(.85)}
+  body.chat #buddytail{opacity:0 !important}
+  /* buddy sempre sopra le bolle */
+  body.chat .wslot[data-w="buddy"]{z-index:35 !important}
+  /* log chat: bolle messaggio sopra la pill (solo UI) */
+  #chatlog{
+    position:fixed;left:50%;transform:translateX(-50%);
+    top:150px;bottom:150px;width:min(560px,86vw);z-index:30;
+    display:none;flex-direction:column;justify-content:flex-start;gap:10px;
+    overflow:hidden;pointer-events:none;
+  }
+  body.chat #chatlog{display:flex}
+  /* --- bolle chat: vetro + coda + accento, ben distinguibili --- */
+  .bubble{
+    position:relative;
+    align-self:flex-end;max-width:78%;
+    padding:11px 16px 12px;
+    border-radius:20px 20px 6px 20px;
+    background:rgba(120,200,235,.07);
+    border:1.5px solid rgba(150,225,255,.55);
+    -webkit-backdrop-filter:blur(14px) saturate(1.15);
+    backdrop-filter:blur(14px) saturate(1.15);
+    color:#eef6fb;font:14.5px/1.45 Montserrat,Corbel,"Segoe UI",sans-serif;
+    word-break:break-word;text-align:left;
+    animation:msgIn .34s cubic-bezier(.2,.8,.3,1);
+  }
+  /* buddy: accenti bianchi */
+  .bubble.them{
+    align-self:flex-start;
+    border-radius:20px 20px 20px 6px;
+    background:rgba(255,255,255,.07);
+    border-color:rgba(255,255,255,.55);
+  }
+  .bubble.typing{
+    color:#d8d8d8;padding:15px 20px;letter-spacing:0;
+    animation:none;display:flex;align-items:center;gap:5px;
+  }
+  .bubble.typing i{
+    width:7px;height:7px;border-radius:50%;
+    background:rgba(255,255,255,.9);
+    animation:dotPulse 1.15s ease-in-out infinite;
+  }
+  .bubble.typing i:nth-child(2){animation-delay:.16s}
+  .bubble.typing i:nth-child(3){animation-delay:.32s}
+  @keyframes dotPulse{
+    0%,100%{opacity:.3;transform:translateY(0) scale(.8)}
+    50%{opacity:1;transform:translateY(-3px) scale(1)}
+  }
+  @keyframes blink{0%,100%{opacity:.45}50%{opacity:.95}}
+  @keyframes msgIn{
+    from{opacity:0;transform:translateY(12px) scale(.94);filter:blur(7px)}
+    to{opacity:1;transform:none;filter:blur(0)}
+  }
+  #buddytail{transition:opacity .3s ease}
+  .wgrip{
+    position:absolute;inset:-8px;display:none;cursor:grab;touch-action:none;
+    border-radius:20px;z-index:5;
+  }
+  body.editing .wgrip{display:block}
+  .wx{
+    position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;
+    border:0;background:rgba(20,20,24,.88);color:#fff;font-size:15px;line-height:1;
+    cursor:pointer;display:none;align-items:center;justify-content:center;z-index:6;
+  }
+  body.editing .wx{display:flex}
+  /* maniglia resize: curvetta spessa sull'angolo basso-destro */
+  .rszh{
+    position:absolute;right:-10px;bottom:-10px;width:30px;height:30px;
+    display:none;cursor:nwse-resize;touch-action:none;z-index:6;
+    color:rgba(255,255,255,.85);
+  }
+  body.editing .rszh{display:block}
+  .rszh svg{width:30px;height:30px;display:block}
+  body.editing .wslot iframe{animation:jiggle .32s ease-in-out infinite}
+  body.editing .wslot:nth-child(2) iframe{animation-delay:.07s}
+  body.editing .wslot:nth-child(3) iframe{animation-delay:.14s}
+  body.editing .tnotebox{animation:jiggle .32s ease-in-out infinite}
+  @keyframes jiggle{0%,100%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}}
+  .wslot.hdrag{position:absolute;z-index:20}
+  .wslot.hdrag.on{transition:none !important}
+  /* note testuali: vetro come widget, header maniglia, testo libero */
+  .tnotebox{
+    border-radius:16px;
+    overflow:hidden;
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+    -webkit-backdrop-filter:blur(10px) saturate(1.12);
+    backdrop-filter:blur(10px) saturate(1.12);
+    border:0;
+    box-shadow:
+      0 4px 14px
+      rgba(0,0,0,.045);
+    display:flex;flex-direction:column;
+    transition:opacity .6s ease,filter .6s ease;
+  }
+  .tnotehead{
+    flex:none;height:22px;display:flex;align-items:center;justify-content:center;
+    color:rgba(255,255,255,.4);font-size:10px;letter-spacing:3px;cursor:grab;
+    touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  .tnotetext{
+    flex:1;min-height:0;overflow-y:auto;outline:0;
+    padding:2px 14px 12px;color:#f0f0f0;
+    font:15px/1.5 Montserrat,Corbel,"Segoe UI",sans-serif;
+    text-align:left;word-break:break-word;
+  }
+  .tnotetext:empty::before{content:'Scrivi...';color:#7d7d7d}
+  body.boot .hero .tnotebox{opacity:0;filter:blur(12px)}
+  body.boot .hero.ready .tnotebox{opacity:1;filter:blur(0)}
+  body.boot .hero.done .tnotebox{opacity:1;filter:none;transition:none}
+  /* drawer aggiunta widget (Fine dentro) */
+  #widdrawer{
+    position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);
+    min-width:230px;max-width:86vw;padding:8px;border-radius:16px;z-index:40;
+    background:rgba(28,28,32,.96);border:1px solid rgba(255,255,255,.12);
+    transition:transform .3s cubic-bezier(.2,.8,.3,1);
+    font:13px/1.4 Montserrat,Corbel,"Segoe UI",sans-serif;color:#d6d6d6;
+  }
+  body.editing #widdrawer{transform:translate(-50%,0)}
+  /* auto-hide: senza hover scivola giu` mostrando solo un lembo */
+  body.editing #widdrawer.peek{transform:translate(-50%,calc(100% - 16px))}
+  #widdrawer .wtitle{padding:2px 10px 6px;color:#7d7d7d;font-size:11px;display:flex;align-items:center;justify-content:space-between}
+  #drawerDone{
+    border:0;border-radius:12px;cursor:pointer;padding:4px 14px;
+    background:rgba(255,255,255,.12);color:#fff;
+    font:600 12px/1.4 Montserrat,Corbel,"Segoe UI",sans-serif;
+  }
+  #drawerDone:hover{background:#4a9eff}
+  #widdrawer .wempty{padding:2px 10px 6px;color:#7d7d7d;font-size:12px}
+  .wrow{
+    display:flex;align-items:center;gap:10px;width:100%;padding:0 6px 0 12px;height:34px;
+    border:0;border-radius:10px;background:transparent;color:#d6d6d6;cursor:grab;
+    font:inherit;touch-action:none;white-space:nowrap;
+  }
+  .wrow:hover{background:rgba(255,255,255,.07);color:#fff}
+  .wrow .plus{
+    margin-left:auto;flex:none;width:22px;height:22px;border-radius:50%;border:0;
+    background:rgba(255,255,255,.1);color:#fff;font-size:14px;line-height:1;cursor:pointer;
+  }
+  .wrow .plus:hover{background:#4a9eff}
+  /* griglia edit mode: snap visivo sopra lo sfondo, sotto i controlli */
+  #editgrid{
+    position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
+    transition:opacity .3s ease;
+    background-image:radial-gradient(rgba(255,255,255,.13) 1px, transparent 1.6px);
+    background-size:28px 28px;
+  }
+  body.editing #editgrid{opacity:1}
+  /* pill in vetro: rettangolo radius fisso (mai distorto) + coda separata.
+     L'altezza viene dal contenuto, la coda resta incollata in alto. */
+  #buddymenu{
+    position:fixed;z-index:50;
+    width:544px;
+    opacity:0;transform:translateY(-8px) scale(.96);filter:blur(6px);pointer-events:none;
+    transition:opacity .25s ease,transform .25s cubic-bezier(.2,.8,.3,1),filter .25s ease,top .5s cubic-bezier(.2,.8,.3,1),left .5s cubic-bezier(.2,.8,.3,1);
+    font:19px/1.4 Montserrat,Corbel,"Segoe UI",sans-serif;
+    user-select:none;-webkit-user-select:none;
+  }
+  #buddymenu.open{opacity:1;transform:none;filter:blur(0);pointer-events:auto}
+  /* a entrata finita via il filter dal contenitore (come i widget),
+     altrimenti il backdrop-filter interno resta appiattito */
+  #buddymenu.done{filter:none;transition:none}
+  /* coda separata in vetro: segue buddy, specchiata verso di lui */
+  #buddytail{
+    position:absolute;width:100px;height:32px;top:-25px;
+    pointer-events:none;
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+    -webkit-backdrop-filter:blur(10px) saturate(1.12);
+    backdrop-filter:blur(10px) saturate(1.12);
+    -webkit-clip-path:path("M10.266 27.7995L86.702 27.7995C73.208 27.7995 56.403 19.5037 63.455 7.99908C63.964 7.16907 64.499 6.26447 65.037 5.24612C66.333 2.79231 63.532 0.55662 61.109 1.90837C56.132 4.6846 51.385 7.12708 46.702 10.8542C35.918 19.436 24.047 27.7995 10.266 27.7995Z");
+    clip-path:path("M10.266 27.7995L86.702 27.7995C73.208 27.7995 56.403 19.5037 63.455 7.99908C63.964 7.16907 64.499 6.26447 65.037 5.24612C66.333 2.79231 63.532 0.55662 61.109 1.90837C56.132 4.6846 51.385 7.12708 46.702 10.8542C35.918 19.436 24.047 27.7995 10.266 27.7995Z");
+  }
+  #buddyglass{
+    position:absolute;inset:0;
+    border-radius:22px;
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+    -webkit-backdrop-filter:blur(10px) saturate(1.12);
+    backdrop-filter:blur(10px) saturate(1.12);
+  }
+  .brow{
+    position:relative;
+    display:flex;align-items:center;gap:8px;padding:8px 16px 8px 20px;
+  }
+  #buddyinput{
+    flex:1;min-width:0;background:transparent;border:0;outline:0;resize:none;
+    color:#f0f0f0;font:inherit;line-height:1.4;max-height:130px;overflow-y:auto;
+    padding:2px 0;
+  }
+  #buddyinput::placeholder{color:#7d7d7d}
+  #buddysend{
+    flex:none;width:32px;height:32px;border:0;cursor:pointer;
+    background:transparent;color:#c9c9c9;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #buddysend:hover{background:transparent;color:#fff}
+  #buddysend svg{width:20px;height:20px}
+  /* esci dalla chat: visibile solo in modalita` chat */
+  #chatexit{
+    position:absolute;top:-14px;right:-12px;width:30px;height:30px;border-radius:50%;
+    display:none;align-items:center;justify-content:center;cursor:pointer;
+    background:rgba(18,18,22,.72);color:#e6e6e6;
+    border:1px solid rgba(255,255,255,.28);
+    -webkit-backdrop-filter:blur(8px);
+    backdrop-filter:blur(8px);
+  }
+  body.chat #chatexit{display:flex}
+  #chatexit:hover{background:rgba(30,30,36,.9);color:#fff}
+  #chatexit svg{width:14px;height:14px}
+</style></head>
+<body>
+  <div id="baseglow"></div>
+  <div id="chatlog"></div>  <div class="bg" id="bgA"></div>
+  <div class="bg" id="bgB"></div>
+  <div id="editgrid"></div>
+  <div id="shade"></div>
+  <div class="wrap">
+    <div class="hero" id="hero">
+      <div class="wslot" data-w="clock"><iframe class="widgetframe" src="http://searchhome.localhost/widgets/clock.html" scrolling="no" frameborder="0" title="Orologio"></iframe><button class="wx" data-w="clock" title="Rimuovi">×</button><div class="wgrip" data-w="clock"></div><div class="rszh" data-w="clock" title="Ridimensiona"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg></div></div>
+      <div class="wslot" data-w="buddy"><iframe class="buddyframe" src="http://searchhome.localhost/widgets/buddy.html" scrolling="no" frameborder="0" title="Buddy"></iframe><button class="wx" data-w="buddy" title="Rimuovi">×</button><div class="wgrip" data-w="buddy"></div><div class="rszh" data-w="buddy" title="Ridimensiona"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg></div></div>
+      <div class="wslot" data-w="date"><iframe class="widgetframe" src="http://searchhome.localhost/widgets/date.html" scrolling="no" frameborder="0" title="Calendario"></iframe><button class="wx" data-w="date" title="Rimuovi">×</button><div class="wgrip" data-w="date"></div><div class="rszh" data-w="date" title="Ridimensiona"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg></div></div>
+      <div class="wslot" data-w="pomodoro"><iframe class="widgetframe click" src="http://searchhome.localhost/widgets/pomodoro.html" scrolling="no" frameborder="0" title="Pomodoro"></iframe><button class="wx" data-w="pomodoro" title="Rimuovi">×</button><div class="wgrip" data-w="pomodoro"></div><div class="rszh" data-w="pomodoro" title="Ridimensiona"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg></div></div>
+      <div class="wslot" data-w="meteo"><iframe class="widgetframe" src="http://searchhome.localhost/widgets/meteo.html" scrolling="no" frameborder="0" title="Meteo"></iframe><button class="wx" data-w="meteo" title="Rimuovi">×</button><div class="wgrip" data-w="meteo"></div><div class="rszh" data-w="meteo" title="Ridimensiona"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg></div></div>
+    </div>
+    <div id="widdrawer"></div>
+    <div id="buddymenu">
+      <div id="buddyglass"></div>
+      <div id="buddytail"></div>
+      <div class="brow">
+      <textarea id="buddyinput" rows="1" placeholder="Scrivi a Buddy..." spellcheck="false"></textarea>
+      <button id="buddysend" title="Invia"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5L7 9M14.5 1.5L10 14.5 7 9 1.5 6 14.5 1.5z"/></svg></button>
+      </div>
+      <button id="chatexit" title="Esci dalla chat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+    </div>
+  </div>
+<script>
+  window.__sw_isHome = true;
+  // Visibilita` + ordine widget dalle prefs (Rust pusha a ogni load/toggle).
+  const WIDS = {clock:'Orologio', buddy:'Buddy', date:'Calendario', meteo:'Meteo', pomodoro:'Pomodoro'};
+  const WIDSIZE = {clock:[170, 170], buddy:[140, 140], date:[170, 170], meteo:[170, 170], pomodoro:[170, 170]};
+  let homeOrder = ['clock', 'buddy', 'date', 'meteo', 'pomodoro'];
+  const heroEl = () => document.querySelector('#hero');
+  const slotOf = id => heroEl().querySelector('.wslot[data-w="' + id + '"]');
+  window.__sw_homeCfg = cfg => {
+    if (!cfg) return;
+    if (Array.isArray(cfg.order) && cfg.order.length) {
+      homeOrder = cfg.order.filter(id => WIDS[id] || id.indexOf('note-') === 0);
+      ['clock', 'buddy', 'date'].forEach(id => { if (!homeOrder.includes(id)) homeOrder.push(id); });
+    }
+    if (cfg.pos) homePos = cfg.pos;
+    if (cfg.widgets) {
+      const o = cfg.widgets;
+      document.querySelectorAll('.wslot').forEach(s => {
+        const id = s.dataset.w;
+        const on = (WIDS[id] ? o[id] !== false : true);
+        if (WIDS[id]) s.style.display = on ? '' : 'none';
+      });
+    }
+    if (cfg.sizes) {
+      Object.keys(cfg.sizes).forEach(id => {
+        const s = slotOf(id);
+        const v = cfg.sizes[id];
+        if (s && Array.isArray(v)) {
+          const fr = s.querySelector('iframe');
+          if (fr) {
+            fr.style.width = v[0] + 'px';
+            fr.style.height = v[1] + 'px';
+          }
+          widSize[id] = v;
+        }
+      });
+    }
+    if (cfg.anchor) homeAnchor = cfg.anchor;
+    if (cfg.texts) renderNotes(cfg.texts);
+    layoutFree();
+  };
+  // Scala l'hero per farlo stare (boot square, finestre strette):
+  // miniatura composta invece di ammasso tagliato a sinistra.
+  function applyHeroScale(){
+    const w = heroGeom().w;
+    const s = Math.min(1, (w - 16) / 600);
+    const hero = heroEl();
+    const ns = 's' + s.toFixed(3);
+    if (hero.dataset.scale === ns) return;
+    hero.dataset.scale = ns;
+    hero.style.transform = s < 1 ? ('scale(' + s + ')') : '';
+  }
+  window.addEventListener('resize', () => { applyHeroScale(); });
+  function heroGeom(){
+    const hero = heroEl();
+    return {hero, w: hero.clientWidth || 600};
+  }
+  function fitHero(){
+    const hero = heroEl();
+    let bottom = 240;
+    document.querySelectorAll('.wslot').forEach(s => {
+      if (s.style.display === 'none') return;
+      const t = parseInt(s.style.top, 10) || 0;
+      const h = s.offsetHeight || 170;
+      bottom = Math.max(bottom, t + h + 24);
+    });
+    // Mai oltre la finestra vista ORA (confini live, niente tagliati).
+    const top = hero.getBoundingClientRect().top;
+    const cap = Math.max(240, window.innerHeight - top - 16);
+    hero.style.height = Math.min(bottom, cap) + 'px';
+  }
+  // Clamp ai bordi vivi della finestra.
+  function clampWin(nx, ny, sw, sh){
+    const hero = heroEl();
+    const top = hero.getBoundingClientRect().top;
+    nx = Math.min(Math.max(8, nx), Math.max(8, window.innerWidth - sw - 8));
+    ny = Math.min(
+      Math.max(8, ny),
+      Math.max(8, window.innerHeight - top - sh - 8)
+    );
+    return [nx, ny];
+  }
+  // Solutore vincoli: margine 24px dai bordi + 24px tra widget.
+  // Il frozen non si muove mai; ritorna gli id spostati (da persistere).
+  function solveConstraints(frozenId){
+    const M = 24, GAP = 24;
+    const hero = heroEl();
+    const W = window.innerWidth || 1280;
+    const VH = window.innerHeight || 800;
+    const T = hero.getBoundingClientRect().top;
+    const items = [];
+    document.querySelectorAll('.wslot').forEach(s => {
+      if (s.style.display === 'none') return;
+      items.push({
+        id: s.dataset.w, el: s,
+        x: parseInt(s.style.left, 10) || 0,
+        y: parseInt(s.style.top, 10) || 0,
+        w: s.offsetWidth || 170, h: s.offsetHeight || 170,
+      });
+    });
+    const clampIt = it => {
+      it.x = Math.min(Math.max(M, it.x), Math.max(M, W - it.w - M));
+      it.y = Math.min(Math.max(M, it.y), Math.max(M, VH - T - it.h - M));
+    };
+    items.forEach(clampIt);
+    for (let k = 0; k < 16; k++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (ox > -GAP && oy > -GAP) {
+            const px = ox + GAP, py = oy + GAP;
+            const pushA = (a.id !== frozenId), pushB = (b.id !== frozenId);
+            if (!pushA && !pushB) continue;
+            if (px < py) {
+              const dir = ((a.x + a.w / 2) <= (b.x + b.w / 2)) ? -1 : 1;
+              const ma = pushA ? px * (pushB ? 0.5 : 1) : 0;
+              const mb = pushB ? px * (pushA ? 0.5 : 1) : 0;
+              a.x += dir * ma; b.x -= dir * mb;
+            } else {
+              const dir = ((a.y + a.h / 2) <= (b.y + b.h / 2)) ? -1 : 1;
+              const ma = pushA ? py * (pushB ? 0.5 : 1) : 0;
+              const mb = pushB ? py * (pushA ? 0.5 : 1) : 0;
+              a.y += dir * ma; b.y -= dir * mb;
+            }
+            clampIt(a); clampIt(b);
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    const movedIds = [];
+    items.forEach(it => {
+      const nx = Math.round(it.x), ny = Math.round(it.y);
+      const ox = parseInt(it.el.style.left, 10) || 0;
+      const oy = parseInt(it.el.style.top, 10) || 0;
+      if (nx !== ox || ny !== oy) {
+        it.el.style.left = nx + 'px';
+        it.el.style.top = ny + 'px';
+        movedIds.push(it.id);
+      }
+      homePos[it.id] = [nx, ny];
+    });
+    return movedIds;
+  }
+  function layoutFree(){
+    const w = heroGeom().w;
+    applyHeroScale();
+    const ids = homeOrder.concat(
+      Object.keys(noteState).filter(id => !homeOrder.includes(id))
+    );
+    const dw = id =>
+      (widSize[id] && widSize[id][0])
+      || (WIDSIZE[id] && WIDSIZE[id][0])
+      || 200;
+    const dh = id =>
+      (widSize[id] && widSize[id][1])
+      || (WIDSIZE[id] && WIDSIZE[id][1])
+      || 120;
+    const gap = 32;
+    const VH = window.innerHeight || 800;
+    const T = heroEl().getBoundingClientRect().top;
+    // Default: riga centrata nella FINESTRA (solo chi non ha nulla).
+    // MAI reset/wipe qui: finestre piccole mostrano tutto via clamp
+    // in applyAnchors, senza toccare i dati veri.
+    const total = ids.reduce((a, id) => a + dw(id), 0) + gap * Math.max(0, ids.length - 1);
+    let cx = Math.max(8, Math.round((w - total) / 2));
+    ids.forEach(id => {
+      if (!homePos[id]) homePos[id] = [cx, Math.round(VH / 2 - T - dh(id) / 2)];
+      cx += dw(id) + gap;
+    });
+    // Applica posizioni px (le ancore restano dormienti).
+    document.querySelectorAll('.wslot').forEach(s => {
+      const p = homePos[s.dataset.w];
+      if (p) {
+        s.style.left = p[0] + 'px';
+        s.style.top = p[1] + 'px';
+      }
+    });
+    fitHero();
+    renderDrawer();
+    document.body.classList.add('laidout');
+  }
+  // miniatura composta invece di ammasso tagliato a sinistra.
+  function applyHeroScale(){
+    const w = heroGeom().w;
+    const s = Math.min(1, (w - 16) / 600);
+    const hero = heroEl();
+    const ns = 's' + s.toFixed(3);
+    if (hero.dataset.scale === ns) return;
+    hero.dataset.scale = ns;
+    hero.style.transform = s < 1 ? ('scale(' + s + ')') : '';
+  }
+  window.addEventListener('resize', () => { applyHeroScale(); });
+  // Resize finestra: scala proporzionale posizioni (dimensioni invariate),
+  // con guardia anti-boot. Persiste.
+  let lastVW = window.innerWidth, lastVH = window.innerHeight, vwT = null;
+  window.addEventListener('resize', () => {
+    fitHero();
+    clearTimeout(vwT);
+    vwT = setTimeout(() => {
+      const nw = window.innerWidth, nh = window.innerHeight;
+      const ow = lastVW, oh = lastVH;
+      lastVW = nw; lastVH = nh;
+      if (!ow || !oh || !nw || !nh) return;
+      const rx = nw / ow, ry = nh / oh;
+      if (Math.abs(rx - 1) < 0.01 && Math.abs(ry - 1) < 0.01) return;
+      if (rx > 2.5 || rx < 0.4 || ry > 2.5 || ry < 0.4) return;
+      // Proporzionale, poi solutore (margini + distanze, niente IPC qui).
+      document.querySelectorAll('.wslot').forEach(s => {
+        const id = s.dataset.w;
+        const p = homePos[id];
+        if (!p) return;
+        p[0] = Math.round(p[0] * rx);
+        p[1] = Math.round(p[1] * ry);
+        s.style.left = p[0] + 'px';
+        s.style.top = p[1] + 'px';
+      });
+      const moved = solveConstraints(null);
+      moved.forEach(id => {
+        const p = homePos[id];
+        if (p) sendPos(id, p[0], p[1]);
+      });
+      fitHero();
+    }, 250);
+  });
+  document.getElementById('widdrawer').addEventListener('mouseenter', () => {
+    drawerHover = true;
+    drawerPeek(false);
+  });
+  document.getElementById('widdrawer').addEventListener('mouseleave', () => {
+    drawerHover = false;
+    if (document.body.classList.contains('editing') && !hdrag) drawerPeek(true);
+  });
+  let drawerHover = false;
+  function drawerPeek(on){
+    const d = document.getElementById('widdrawer');
+    if (d) d.classList.toggle('peek', !!on);
+  }
+  window.__sw_editHome = on => {
+    document.body.classList.toggle('editing', !!on);
+    if (!on && hdrag) hDragEnd(null);
+    if (!on && rsz) rszEnd(null);
+    if (on) {
+      drawerHover = false;
+      drawerPeek(true);
+    } else {
+      drawerHover = false;
+      drawerPeek(false);
+    }
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('editing')) {
+      if (e.target && e.target.closest && e.target.closest('.tnotetext')) return;
+      window.__sw_editHome(false);
+    }
+  });
+  let homePos = {};
+  let widSize = {};
+  let noteState = {};
+  // Ancore terzi + offset px: il layout segue la finestra senza distorsioni.
+  let homeAnchor = {};
+  function slotSizeOf(id){
+    const s = slotOf(id);
+    if (s && s.style.display !== 'none') {
+      const box = s.dataset.kind === 'note' ? s.querySelector('.tnotebox') : s.querySelector('iframe');
+      if (box) {
+        const r = box.getBoundingClientRect();
+        if (r.width > 0) return [Math.round(r.width), Math.round(r.height)];
+      }
+    }
+    if (widSize[id]) return widSize[id];
+    if (WIDSIZE[id]) return WIDSIZE[id];
+    return [200, 120];
+  }
+  function anchorFromPxRaw(x, y, w, h){
+    // v2: terzi sul VIEWPORT (stabile ai resize), con marker finale.
+    const hr = heroEl().getBoundingClientRect();
+    const W = window.innerWidth || 1280, VH = window.innerHeight || 800;
+    const cx = hr.left + x + w / 2, cy = hr.top + y + h / 2;
+    const ax = cx < W / 3 ? 0 : (cx < (2 * W) / 3 ? 1 : 2);
+    const ay = cy < VH / 3 ? 0 : (cy < (2 * VH) / 3 ? 1 : 2);
+    return [ax, ay,
+      Math.round((hr.left + x) - [0, (W - w) / 2, W - w][ax]),
+      Math.round((hr.top + y) - [0, (VH - h) / 2, VH - h][ay]),
+      2];
+  }
+  function sendAnchor(id, a){
+    if (!window.ipc) return;
+    try {
+      window.ipc.postMessage(JSON.stringify({cmd:'homeanchor', value: id + '=' + a.join(',')}));
+    } catch(_){}
+  }
+  function anchorV2(a){
+    return Array.isArray(a) && a.length >= 5 && a[4] === 2;
+  }
+  function anchorV2(a){
+    return Array.isArray(a) && a.length >= 5 && a[4] === 2;
+  }
+  // Applica ancore alle dimensioni vive (resize, load): niente IPC.
+  // Clamp display-only in finestra (mai reset/persist: i dati veri restano).
+  function applyAnchors(){
+    const hr = heroEl().getBoundingClientRect();
+    const W = window.innerWidth || 1280, VH = window.innerHeight || 800;
+    document.querySelectorAll('.wslot').forEach(s => {
+      const id = s.dataset.w;
+      const a = homeAnchor[id];
+      if (!anchorV2(a)) return;
+      const sz = slotSizeOf(id);
+      const ax = [0, (W - sz[0]) / 2, W - sz[0]][Math.min(2, Math.max(0, a[0] | 0))];
+      const ay = [0, (VH - sz[1]) / 2, VH - sz[1]][Math.min(2, Math.max(0, a[1] | 0))];
+      let x = Math.round(ax + (a[2] || 0) - hr.left);
+      let y = Math.round(ay + (a[3] || 0) - hr.top);
+      x = Math.min(Math.max(0, x), Math.max(0, W - sz[0]));
+      y = Math.min(Math.max(0, y), Math.max(0, VH - hr.top - sz[1]));
+      s.style.left = x + 'px';
+      s.style.top = y + 'px';
+      homePos[id] = [x, y];
+    });
+  }
+  function noteLabel(t){
+    t = (t || '').trim().replace(/\s+/g, ' ');
+    return t ? t.slice(0, 22) : 'Nota';
+  }
+  function allNotes(){
+    return Object.keys(noteState).map(id => Object.assign({id}, noteState[id]));
+  }
+  // ---- note testuali: vetro come widget, header maniglia, testo libero ----
+  function buildNote(n){
+    const s = document.createElement('div');
+    s.className = 'wslot tnote';
+    s.dataset.w = n.id;
+    s.dataset.kind = 'note';
+    const box = document.createElement('div');
+    box.className = 'tnotebox';
+    box.style.width = (n.w || 200) + 'px';
+    box.style.height = (n.h || 120) + 'px';
+    const head = document.createElement('div');
+    head.className = 'tnotehead';
+    head.textContent = '⋮⋮';
+    const tx = document.createElement('div');
+    tx.className = 'tnotetext';
+    tx.contentEditable = 'plaintext-only';
+    tx.spellcheck = false;
+    tx.textContent = n.text || '';
+    box.appendChild(head); box.appendChild(tx);
+    const x = document.createElement('button');
+    x.className = 'wx'; x.title = 'Rimuovi'; x.textContent = '×';
+    x.onclick = e => { e.stopPropagation(); hideSlot(n.id); };
+    const g = document.createElement('div');
+    g.className = 'rszh'; g.title = 'Ridimensiona';
+    g.innerHTML = '<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M7 23 Q7 7 23 7"/></svg>';
+    s.appendChild(box); s.appendChild(x); s.appendChild(g);
+    head.onpointerdown = e => hDragStart(e, n.id, s, 'hero');
+    g.onpointerdown = e => rszStart(e, n.id, s);
+    let deb = null;
+    tx.addEventListener('input', () => {
+      clearTimeout(deb);
+      deb = setTimeout(() => saveNote(n.id), 700);
+    });
+    return s;
+  }
+  function renderNotes(texts){
+    texts = Array.isArray(texts) ? texts : [];
+    // Riconcilia cancellazioni (reset): via i nodi non piu` presenti.
+    const keep = {};
+    texts.forEach(n => { if (n && n.id) keep[n.id] = true; });
+    Object.keys(noteState).forEach(id => {
+      if (!keep[id]) {
+        const s = slotOf(id);
+        if (s) s.remove();
+        delete noteState[id];
+        delete homePos[id];
+        delete widSize[id];
+        delete homeAnchor[id];
+      }
+    });
+    (texts || []).forEach(n => {
+      if (!n || !n.id) return;
+      noteState[n.id] = {
+        text: n.text || '',
+        x: n.x || 0, y: n.y || 0,
+        w: n.w || 200, h: n.h || 120,
+        hidden: !!n.hidden,
+      };
+      homePos[n.id] = [noteState[n.id].x, noteState[n.id].y];
+      widSize[n.id] = [noteState[n.id].w, noteState[n.id].h];
+    });
+    // Riconcilia: crea mancanti, aggiorna geometria/testo (mai se focus).
+    Object.keys(noteState).forEach(id => {
+      let s = slotOf(id);
+      if (!s) {
+        s = buildNote(Object.assign({id}, noteState[id]));
+        heroEl().appendChild(s);
+      }
+      const st = noteState[id];
+      s.style.left = st.x + 'px';
+      s.style.top = st.y + 'px';
+      const box = s.querySelector('.tnotebox');
+      if (box) {
+        box.style.width = st.w + 'px';
+        box.style.height = st.h + 'px';
+      }
+      const tx = s.querySelector('.tnotetext');
+      if (tx && document.activeElement !== tx && tx.textContent !== (st.text || '')) {
+        tx.textContent = st.text || '';
+      }
+      s.style.display = st.hidden ? 'none' : '';
+    });
+  }
+  function saveNote(id){
+    const st = noteState[id];
+    if (!st) return;
+    const s = slotOf(id);
+    if (s) {
+      st.x = parseInt(s.style.left, 10) || 0;
+      st.y = parseInt(s.style.top, 10) || 0;
+      const box = s.querySelector('.tnotebox');
+      if (box) {
+        st.w = box.offsetWidth || st.w;
+        st.h = box.offsetHeight || st.h;
+      }
+      const tx = s.querySelector('.tnotetext');
+      if (tx) st.text = tx.textContent;
+      const hd = s.style.display === 'none';
+      st.hidden = hd;
+      homePos[id] = [st.x, st.y];
+      widSize[id] = [st.w, st.h];
+    }
+    if (!window.ipc) return;
+    try {
+      window.ipc.postMessage(JSON.stringify({cmd:'hometext', value: JSON.stringify({
+        id, text: st.text, x: st.x, y: st.y, w: st.w, h: st.h, hidden: !!st.hidden,
+      })}));
+    } catch(_){}
+  }
+  function hideSlot(id){
+    const s = slotOf(id);
+    if (WIDS[id]) {
+      if (s) s.style.display = 'none';
+      commitVis();
+    } else if (noteState[id]) {
+      noteState[id].hidden = true;
+      if (s) s.style.display = 'none';
+      saveNote(id);
+      renderDrawer();
+      fitHero();
+    }
+  }
+  function showSlot(id){
+    const s = slotOf(id);
+    if (WIDS[id]) {
+      if (s) s.style.display = '';
+      layoutFree();
+      commitVis();
+    } else if (noteState[id]) {
+      noteState[id].hidden = false;
+      if (s) s.style.display = '';
+      saveNote(id);
+      layoutFree();
+    }
+  }
+  function createNote(){
+    const id = 'note-' + Date.now().toString(36);
+    const hw = heroEl().clientWidth || 600;
+    noteState[id] = {text:'', x: Math.round(hw / 2 - 100), y: 120, w: 200, h: 120, hidden:false};
+    homePos[id] = [noteState[id].x, noteState[id].y];
+    widSize[id] = [200, 120];
+    if (!homeOrder.includes(id)) homeOrder.push(id);
+    renderNotes(allNotes());
+    layoutFree();
+    if (window.ipc) {
+      try {
+        window.ipc.postMessage(JSON.stringify({cmd:'homeorder', value: homeOrder.join(',')}));
+      } catch(_){}
+    }
+    saveNote(id);
+    const s = slotOf(id);
+    const tx = s && s.querySelector('.tnotetext');
+    if (tx) tx.focus();
+  }
+  function drawerRow(id, label){
+    const r = document.createElement('div');
+    r.className = 'wrow';
+    r.dataset.w = id;
+    const dot = document.createElement('span');
+    dot.textContent = '●';
+    dot.style.color = 'rgba(255,255,255,.35)';
+    dot.style.fontSize = '10px';
+    const lb = document.createElement('span');
+    lb.textContent = label;
+    const plus = document.createElement('button');
+    plus.className = 'plus';
+    plus.textContent = '+';
+    plus.title = 'Aggiungi';
+    plus.onclick = e => {
+      e.stopPropagation();
+      showSlot(id);
+    };
+    r.appendChild(dot); r.appendChild(lb); r.appendChild(plus);
+    r.onpointerdown = e => hDragStart(e, id, r, 'drawer');
+    r.onclick = () => { if (r.dataset.noclick) return; };
+    return r;
+  }
+  function renderDrawer(){
+    const d = document.getElementById('widdrawer');
+    if (!d) return;
+    d.querySelectorAll('.wrow,.wtitle,.wempty,.wadd').forEach(el => el.remove());
+    const t = document.createElement('div');
+    t.className = 'wtitle';
+    const tl = document.createElement('span');
+    tl.textContent = 'Aggiungi widget';
+    const done = document.createElement('button');
+    done.id = 'drawerDone';
+    done.textContent = 'Fine';
+    done.onclick = () => window.__sw_editHome(false);
+    t.appendChild(tl); t.appendChild(done);
+    d.appendChild(t);
+    let n = 0;
+    homeOrder.forEach(id => {
+      if (WIDS[id]) {
+        const slot = slotOf(id);
+        if (slot && slot.style.display !== 'none') return;
+        n++;
+        d.appendChild(drawerRow(id, WIDS[id]));
+      } else if (noteState[id]) {
+        if (!noteState[id].hidden) return;
+        n++;
+        d.appendChild(drawerRow(id, noteLabel(noteState[id].text)));
+      }
+    });
+    Object.keys(noteState).forEach(id => {
+      if (homeOrder.includes(id) || !noteState[id].hidden) return;
+      n++;
+      d.appendChild(drawerRow(id, noteLabel(noteState[id].text)));
+    });
+    const add = document.createElement('button');
+    add.className = 'wrow wadd';
+    add.innerHTML = '<span>＋</span><span>Nota testuale</span>';
+    add.onclick = () => createNote();
+    d.appendChild(add);
+    const reset = document.createElement('button');
+    reset.className = 'wrow wadd';
+    reset.innerHTML = '<span>↺</span><span>Resetta layout</span>';
+    reset.onclick = () => {
+      if (!window.ipc) return;
+      try {
+        window.ipc.postMessage(JSON.stringify({cmd:'homereset'}));
+      } catch(_){}
+    };
+    d.appendChild(reset);
+    const ord = document.createElement('button');
+    ord.className = 'wrow wadd';
+    ord.innerHTML = '<span>⚌</span><span>Ordina widgets</span>';
+    ord.onclick = () => ordinaWidgets();
+    d.appendChild(ord);
+    if (!n) {
+      const e = document.createElement('div');
+      e.className = 'wempty';
+      e.textContent = 'Trascina qui per nascondere';
+      d.appendChild(e);
+    }
+  }
+  // Solo visibilita` builtin -> Rust. Note via hometext, ordine stabile.
+  function commitVis(){
+    const vis = {clock:false, buddy:false, date:false, meteo:false, pomodoro:false};
+    document.querySelectorAll('.wslot').forEach(s => {
+      if (s.style.display === 'none') return;
+      if (s.dataset.w in vis) vis[s.dataset.w] = true;
+    });
+    renderDrawer();
+    if (!window.ipc) return;
+    Object.keys(vis).forEach(k => {
+      try {
+        window.ipc.postMessage(JSON.stringify({cmd:'widget', value: k + '=' + (vis[k] ? '1' : '0')}));
+      } catch(_){}
+    });
+  }
+  document.querySelectorAll('.wx').forEach(x => {
+    x.onclick = e => {
+      e.stopPropagation();
+      hideSlot(x.dataset.w);
+    };
+  });
+  document.querySelectorAll('.wgrip').forEach(g => {
+    g.onpointerdown = e => {
+      const s = g.closest('.wslot');
+      if (s) hDragStart(e, s.dataset.w, s, 'hero');
+    };
+  });
+  // Visibilita` + ordine -> Rust (persiste). Nessun loop: il render non invia.
+  let hdrag = null;
+  function hDragStart(e, id, el, from){
+    if (e.button !== 0 || !document.body.classList.contains('editing')) return;
+    if (e.target.closest && (e.target.closest('.wx') || e.target.closest('button') || e.target.closest('.rszh') || e.target.closest('.tnotetext'))) return;
+    e.preventDefault();
+    hdrag = {
+      id, el, from,
+      startX: e.clientX, startY: e.clientY,
+      dx: 0, dy: 0, on: false,
+      origL: parseInt(el.style.left, 10) || 0,
+      origT: parseInt(el.style.top, 10) || 0,
+    };
+  }
+  // Punto di atterraggio: griglia 28 + magnetico + confini + collisioni.
+  // UNICA funzione per preview (move) e commit (drop): mai sorprese.
+  // Ritorna {zone:'drawer'} | {zone:'hero', x, y, w, h} | null.
+  function landingSpot(d, px, py){
+    const hero = heroEl();
+    const hr = hero.getBoundingClientRect();
+    const dr = document.getElementById('widdrawer').getBoundingClientRect();
+    if (px >= dr.left && px <= dr.right && py >= dr.top && py <= dr.bottom) {
+      return {zone:'drawer'};
+    }
+    const overHero = px > hr.left - 30 && px < hr.right + 30
+      && py > hr.top - 60 && py < hr.bottom + 60;
+    if (!overHero) return null;
+    const sw = (d.from === 'drawer')
+      ? ((widSize[d.id] && widSize[d.id][0]) || (WIDSIZE[d.id] && WIDSIZE[d.id][0]) || 170)
+      : (d.el.offsetWidth || 170);
+    const sh = (d.from === 'drawer')
+      ? ((widSize[d.id] && widSize[d.id][1]) || 170)
+      : (d.el.offsetHeight || 170);
+    const snap = v => Math.round(v / 28) * 28;
+    let nx, ny;
+    if (d.from === 'drawer') {
+      nx = snap(px - hr.left - sw / 2);
+      ny = snap(py - hr.top - 30);
+    } else {
+      nx = snap(d.origL + d.dx);
+      ny = snap(d.origT + d.dy);
+    }
+    // Magnetico agli altri (bordi/centri): vince sulla griglia.
+    const aligns = {x: [], y: []};
+    const occ = [];
+    document.querySelectorAll('.wslot').forEach(s => {
+      if (s.style.display === 'none' || s.dataset.w === d.id) return;
+      const ox = parseInt(s.style.left, 10) || 0;
+      const oy = parseInt(s.style.top, 10) || 0;
+      const ow = s.offsetWidth || 170, oh = s.offsetHeight || 170;
+      aligns.x.push(ox, ox + ow / 2 - sw / 2, ox + ow - sw);
+      aligns.y.push(oy, oy + oh / 2 - sh / 2, oy + oh - sh);
+      occ.push({id: s.dataset.w, x1: ox, y1: oy, x2: ox + ow, y2: oy + oh});
+    });
+    const mag = (v, cands) => {
+      let best = v, bd = 10;
+      for (const c of cands) {
+        const dd = Math.abs(c - v);
+        if (dd <= bd) { bd = dd; best = c; }
+      }
+      return best;
+    };
+    nx = mag(nx, aligns.x);
+    ny = mag(ny, aligns.y);
+    [nx, ny] = clampWin(nx, ny, sw, sh);
+    // Niente spiraleggia/swap qui: le collisioni le risolve
+    // solveConstraints al drop (spinge gli altri, mai il trascinato).
+    return {zone:'hero', x:nx, y:ny, w:sw, h:sh};
+  }
+  function hDragMove(e){
+    if (!hdrag) return;
+    const dx = e.clientX - hdrag.startX, dy = e.clientY - hdrag.startY;
+    if (!hdrag.on && Math.hypot(dx, dy) < 6) return;
+    if (!hdrag.on) {
+      hdrag.on = true;
+      hdrag.el.classList.add('hdrag', 'on');
+      document.body.style.cursor = 'grabbing';
+    }
+    hdrag.dx = dx; hdrag.dy = dy;
+    // Preview = atterraggio esatto (scatti di griglia visibili).
+    // Dal drawer: segue il puntatore (lo si sta trasportando).
+    const d = hdrag;
+    if (d.from === 'hero') {
+      const spot = landingSpot(d, e.clientX, e.clientY);
+      d.spot = spot;
+      if (spot && spot.zone === 'hero') {
+        const anchor = slotPosOf(d.id);
+        d.el.style.transform =
+          'translate(' + (spot.x - anchor[0]) + 'px,' + (spot.y - anchor[1]) + 'px)';
+      } else {
+        d.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      }
+    } else {
+      d.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    }
+  }
+  // Posizione hero-relativa corrente del nodo (per la preview).
+  function slotPosOf(id){
+    const s = slotOf(id);
+    if (!s) return [0, 0];
+    return [parseInt(s.style.left, 10) || 0, parseInt(s.style.top, 10) || 0];
+  }
+  function hDragEnd(e){
+    if (!hdrag) return;
+    const d = hdrag;
+    hdrag = null;
+    document.body.style.cursor = '';
+    d.el.classList.remove('hdrag', 'on');
+    d.el.style.transform = '';
+    if (document.body.classList.contains('editing')) drawerPeek(!drawerHover);
+    if (!d.on) return;
+    d.el.dataset.noclick = '1';
+    setTimeout(() => { delete d.el.dataset.noclick; }, 80);
+    const px = e ? e.clientX : d.startX, py = e ? e.clientY : d.startY;
+    const spot = landingSpot(d, px, py);
+    if (!spot) {
+      if (e && e.cancelable) e.preventDefault();
+      return; // snap back: niente da fare
+    }
+    if (spot.zone === 'drawer') {
+      // Trascinato nel drawer: si nasconde.
+      if (d.from === 'hero') hideSlot(d.id);
+      if (e && e.cancelable) e.preventDefault();
+      return;
+    }
+    // Il ghost era gia` sul punto: piazza senza salti, poi il solutore
+    // sistema margini e distanze (il trascinato non si muove piu`).
+    const place = (d.from === 'drawer') ? slotOf(d.id) : d.el;
+    if (!place) {
+      if (e && e.cancelable) e.preventDefault();
+      return;
+    }
+    place.style.display = '';
+    place.style.transition = 'none';
+    place.style.left = spot.x + 'px';
+    place.style.top = spot.y + 'px';
+    place.style.transition = '';
+    homePos[d.id] = [spot.x, spot.y];
+    const moved = solveConstraints(d.id);
+    moved.forEach(id => {
+      const p = homePos[id];
+      if (p) sendPos(id, p[0], p[1]);
+    });
+    fitHero();
+    renderDrawer();
+    if (WIDS[d.id]) {
+      commitVis();
+    } else if (noteState[d.id]) {
+      const st = noteState[d.id];
+      st.hidden = false;
+      saveNote(d.id);
+      renderDrawer();
+      fitHero();
+    }
+    sendPos(d.id, spot.x, spot.y);
+    if (e && e.cancelable) e.preventDefault();
+  }
+  // Ordina: fila centrata, buddy in mezzo, tutti 170px equidistanti.
+  function ordinaWidgets(){
+    const W = window.innerWidth || 1280, VH = window.innerHeight || 800;
+    const T = heroEl().getBoundingClientRect().top;
+    const vis = homeOrder
+      .map(id => slotOf(id))
+      .filter(s => s && s.style.display !== 'none');
+    if (!vis.length) return;
+    const others = vis.filter(s => s.dataset.w !== 'buddy');
+    const mid = Math.ceil(others.length / 2);
+    const buddy = vis.find(s => s.dataset.w === 'buddy');
+    const seq = buddy
+      ? others.slice(0, mid).concat([buddy], others.slice(mid))
+      : others;
+    const S = 170, gap = 32;
+    const total = seq.length * S + (seq.length - 1) * gap;
+    let x = Math.max(8, Math.round((W - total) / 2));
+    const y = Math.max(8, Math.round(VH / 2 - T - S / 2));
+    seq.forEach(s => {
+      const id = s.dataset.w;
+      const box = s.dataset.kind === 'note' ? s.querySelector('.tnotebox') : s.querySelector('iframe');
+      if (box) {
+        box.style.width = S + 'px';
+        box.style.height = S + 'px';
+      }
+      s.style.left = x + 'px';
+      s.style.top = y + 'px';
+      homePos[id] = [x, y];
+      widSize[id] = [S, S];
+      homeAnchor[id] = anchorFromPxRaw(x, y, S, S);
+      sendAnchor(id, homeAnchor[id]);
+      commitSize(id, S, S);
+      sendPos(id, x, y);
+      x += S + gap;
+    });
+    fitHero();
+    renderDrawer();
+  }
+  function sendPos(id, x, y){
+    if (!window.ipc) return;
+    try {
+      window.ipc.postMessage(JSON.stringify({cmd:'homepos', value: id + '=' + x + ',' + y}));
+    } catch(_){}
+  }
+  window.addEventListener('pointermove', hDragMove, {passive:true});
+  window.addEventListener('pointerup', hDragEnd);
+  window.addEventListener('pointercancel', () => hDragEnd(null));
+  // ---- resize: cornici quadrate, note libere ----
+  let rsz = null;
+  function rszStart(e, id, slot){
+    if (e.button !== 0 || !document.body.classList.contains('editing')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const free = slot.dataset.kind === 'note';
+    const box = free ? slot.querySelector('.tnotebox') : slot.querySelector('iframe');
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    rsz = {id, free, box, startX: e.clientX, startY: e.clientY,
+      w0: Math.round(r.width), h0: Math.round(r.height)};
+  }
+  document.querySelectorAll('.rszh').forEach(g => {
+    g.onpointerdown = e => {
+      const s = g.closest('.wslot');
+      if (s) rszStart(e, s.dataset.w, s);
+    };
+  });
+  function rszMove(e){
+    if (!rsz) return;
+    // Confini vivi di finestra (come il drop).
+    const slot = rsz.box.closest('.wslot');
+    const sl = slot ? (parseInt(slot.style.left, 10) || 0) : 0;
+    const st = slot ? (parseInt(slot.style.top, 10) || 0) : 0;
+    const hero = heroEl();
+    const htop = hero.getBoundingClientRect().top;
+    const maxW = Math.max(96, window.innerWidth - sl - 8);
+    const maxH = Math.max(64, window.innerHeight - htop - st - 8);
+    // Snap dimensioni a step 14px: mai a caso.
+    const sn = v => Math.round(v / 14) * 14;
+    if (rsz.free) {
+      const w = Math.min(340, maxW, Math.max(96, sn(rsz.w0 + (e.clientX - rsz.startX))));
+      const h = Math.min(300, maxH, Math.max(64, sn(rsz.h0 + (e.clientY - rsz.startY))));
+      rsz.box.style.width = w + 'px';
+      rsz.box.style.height = h + 'px';
+    } else {
+      const d = Math.max(e.clientX - rsz.startX, e.clientY - rsz.startY);
+      const s = Math.min(280, maxW, maxH, Math.max(96, sn(rsz.w0 + d)));
+      rsz.box.style.width = s + 'px';
+      rsz.box.style.height = s + 'px';
+    }
+    fitHero();
+  }
+  function rszEnd(e){
+    if (!rsz) return;
+    const r = rsz;
+    rsz = null;
+    const w = parseInt(r.box.style.width, 10) || r.w0;
+    const h = parseInt(r.box.style.height, 10) || r.h0;
+    fitHero();
+    commitSize(r.id, w, h);
+    if (e && e.cancelable) e.preventDefault();
+  }
+  function commitSize(id, w, h){
+    if (id.indexOf('note-') === 0) {
+      const st = noteState[id];
+      if (st) {
+        st.w = w; st.h = h;
+        widSize[id] = [w, h];
+        saveNote(id);
+      }
+    } else {
+      widSize[id] = [w, h];
+      if (window.ipc) {
+        try {
+          window.ipc.postMessage(JSON.stringify({cmd:'homesize', value: id + '=' + w + 'x' + h}));
+        } catch(_){}
+      }
+    }
+  }
+  window.addEventListener('pointermove', rszMove, {passive:true});
+  window.addEventListener('pointerup', rszEnd);
+  window.addEventListener('pointercancel', () => rszEnd(null));
+  // Ogni home entra come al boot: hero nascosto finche` la sua foto
+  // non e` pronta, poi sfondo + widget dissolvono insieme.
+  const revealWidgets = () => {
+    const h = document.querySelector('.hero');
+    if (!h || h.classList.contains('ready')) return;
+    document.body.classList.add('boot');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      h.classList.add('ready');
+      setTimeout(() => {
+        // Vetro interno dei widget dissolve dentro, poi pulizia filter.
+        document.querySelectorAll('.widgetframe').forEach(f => {
+          try { f.contentWindow.postMessage({cmd:'glassIn'}, '*'); } catch(_){}
+        });
+        h.classList.add('done');
+      }, 900);
+    }));
+  };
+  document.body.classList.add('boot');
+  // Fallback: se qualcosa si inceppa, reveal completo dopo 6s.
+  setTimeout(() => {
+    if (window.__sw_bgReveal) window.__sw_bgReveal();
+    revealWidgets();
+  }, 6000);
+  window.__sw_widgetsIn = () => revealWidgets();
+  // Rotazione casuale ogni 10s con dissolvenza (preload + due layer).
+  // Buddy segue il mouse in tutta la pagina (non solo sopra l'iframe).
+  // Mentre il menu e` aperto buddy guarda l'ultima lettera scritta,
+  // non il cursore: inoltriamo la posizione del caret come pointer.
+  const caretToBuddy = () => {
+    const m = buddyMenu();
+    if (!m.classList.contains('open')) return;
+    const i = document.getElementById('buddyinput');
+    const f = buddyFrame();
+    if (!i || !f || !f.contentWindow) return;
+    const r = i.getBoundingClientRect();
+    const style = getComputedStyle(i);
+    const cv = caretToBuddy._cv || (caretToBuddy._cv = document.createElement('canvas').getContext('2d'));
+    cv.font = style.font;
+    // Riga VISIVA del caret: conta anche gli a-capo automatici (soft wrap),
+    // che nel value non esistono. Simula il wrapping come il layout.
+    const measure = s => cv.measureText(s).width;
+    const padL = parseFloat(style.paddingLeft) || 0;
+    const padT = parseFloat(style.paddingTop) || 0;
+    const padR = parseFloat(style.paddingRight) || 0;
+    const padB = parseFloat(style.paddingBottom) || 0;
+    const lh = parseFloat(style.lineHeight) || 18;
+    const cw = Math.max(10, i.clientWidth - padL - padR);
+    const before = i.value.slice(0, i.selectionStart ?? i.value.length);
+    const parts = before.match(/\S+\s*|\s+|\n/g) || [''];
+    let lineW = 0, visLines = 0;
+    for (const p of parts) {
+      if (p.includes('\n')) {
+        const segs = p.split('\n');
+        visLines += segs.length - 1;
+        lineW = measure(segs[segs.length - 1]);
+      } else if (lineW + measure(p) > cw && lineW > 0) {
+        visLines++;
+        lineW = measure(p.replace(/^\s+/, ''));
+      } else {
+        lineW += measure(p);
+      }
+    }
+    // Parole piu` lunghe della riga: avvolgono a meta` (approssimato).
+    while (lineW > cw) { visLines++; lineW -= cw; }
+    const w = lineW;
+    const fr = f.getBoundingClientRect();
+    // Mai sotto il campo visibile: a pill piena lo sguardo resta fermo.
+    const rawY = r.top + padT + visLines * lh + lh / 2 + 36 - i.scrollTop;
+    const y = Math.min(rawY, r.bottom - padB - lh / 2 + 20);
+    try {
+      f.contentWindow.postMessage({
+        cmd: 'pointer',
+        x: r.left + padL + w - fr.left,
+        y: y - fr.top,
+      }, '*');
+    } catch(_){}
+  };
+  ['keyup', 'click', 'select'].forEach(t =>
+    document.getElementById('buddyinput').addEventListener(t, caretToBuddy));
+  const forwardPointer = e => {
+    // A menu aperto il mouse non comanda piu` lo sguardo.
+    if (buddyMenu().classList.contains('open')) return;
+    try {
+      const f = document.querySelector('iframe.buddyframe');
+      if (!f || !f.contentWindow) return;
+      const r = f.getBoundingClientRect();
+      f.contentWindow.postMessage(
+        {cmd:'pointer', x: e.clientX - r.left, y: e.clientY - r.top}, '*');
+    } catch(_){}
+  };
+  ['pointermove', 'pointerdown'].forEach(t =>
+    document.addEventListener(t, forwardPointer, {passive:true}));
+  // Menu fumetto di buddy: toggle dal click, chiude cliccando altrove/Esc.
+  // Solo UI: invia svuota il campo e fa felice buddy, niente backend.
+  const buddyMenu = () => document.getElementById('buddymenu');
+  const buddyFrame = () => document.querySelector('iframe.buddyframe');
+  // Posiziona la pill (sotto, o sopra se c'e` un widget) + coda su buddy.
+  // Chiamato all'apertura e a ogni crescita: sopra cresce verso l'alto.
+  function placeMenu(){
+    const m = buddyMenu();
+    const f = buddyFrame();
+    if (!f) return;
+    // In chat la pill resta ancorata al fondo: niente riposizionamento
+    // (altrimenti il primo input la riporterebbe sotto il buddy).
+    if (document.body.classList.contains('chat')) {
+      m.dataset.above = '';
+      m.style.left = Math.max(8, Math.round((window.innerWidth - 544) / 2)) + 'px';
+      m.style.top = (window.innerHeight - (m.offsetHeight || 90) - 10) + 'px';
+      const t0 = document.getElementById('buddytail');
+      if (t0) t0.style.opacity = '0';
+      return;
+    }
+    const r = f.getBoundingClientRect();
+    m.style.left = Math.min(
+      Math.max(8, r.left + r.width / 2 - 272),
+      Math.max(8, window.innerWidth - 544 - 8)
+    ) + 'px';
+    const mh = m.offsetHeight || 90;
+    const below = {
+      x: parseFloat(m.style.left) || 0,
+      y: r.bottom + 6, w: 544, h: mh,
+    };
+    const clash = Array.from(document.querySelectorAll('.wslot')).some(s => {
+      if (s.style.display === 'none' || s.dataset.w === 'buddy') return false;
+      const q = s.getBoundingClientRect();
+      return below.x < q.right && below.x + below.w > q.left
+        && below.y < q.bottom && below.y + below.h > q.top;
+    });
+    const above = clash;
+    m.style.top = (above ? (r.top - mh - 6) : (r.bottom + 6)) + 'px';
+    m.dataset.above = above ? '1' : '';
+    // Coda a cavallo del bordo: base dentro, punta fuori verso buddy.
+    const tail = document.getElementById('buddytail');
+    if (tail) {
+      const mLeft = parseFloat(m.style.left) || 0;
+      const mW = m.clientWidth || 544;
+      const mH = m.offsetHeight || 90;
+      const bx = r.left + r.width / 2;
+      const side = (bx - mLeft) < mW / 2 ? 1 : -1;
+      const tx = Math.min(Math.max(bx - mLeft + side * 90, 50), mW - 50);
+      tail.style.left = (tx - 50) + 'px';
+      tail.style.bottom = 'auto';
+      if (above) {
+        tail.style.top = (mH - 8) + 'px';
+        tail.style.transform = 'scaleX(' + (side > 0 ? -1 : 1) + ') scaleY(-1)';
+      } else {
+        tail.style.top = '-24px';
+        tail.style.transform = 'scaleX(' + (side > 0 ? -1 : 1) + ')';
+      }
+    }
+  }
+  function toggleBuddyMenu(show){
+    const m = buddyMenu();
+    const open = show !== undefined ? !!show : !m.classList.contains('open');
+    if (open) {
+      placeMenu();
+      setTimeout(() => document.getElementById('buddyinput').focus(), 60);
+    }
+    m.classList.toggle('open', open);
+    if (open) {
+      setTimeout(caretToBuddy, 60);
+    }
+    if (open) {
+      setTimeout(() => m.classList.add('done'), 320);
+    } else {
+      m.classList.remove('done');
+    }
+    // Boost sguardo buddy mentre scrivi.
+    const f = buddyFrame();
+    try { f.contentWindow.postMessage({cmd:'gaze', v: open ? 1.8 : 1}, '*'); } catch(_){}
+    if (open) setTimeout(caretToBuddy, 60);
+  }
+  // ---- modalita` chat: sfondo blur, solo buddy in alto, pill in basso ----
+  // Tutto glide via CSS (slot/pill transizioni). Solo UI, niente backend.
+  function enterChat(){
+    if (document.body.classList.contains('chat')) { placeMenu(); return; }
+    if (!window.__sw_isHome) return;
+    document.body.classList.add('chat');
+    window.ipc.postMessage(JSON.stringify({cmd:'forcebar',value:'1'}));
+    const buddy = slotOf('buddy');
+    if (buddy) {
+      buddy.dataset.preChat = (buddy.style.left || '0') + ',' + (buddy.style.top || '0');
+      const hr = heroEl().getBoundingClientRect();
+      const bw = buddy.offsetWidth || 140;
+      // top/left sono relativi all'hero: la finestra richiede viewport.
+      const nx = Math.round(window.innerWidth / 2 - bw / 2 - hr.left);
+      const ny = Math.round(4 - hr.top);
+      buddy.style.left = nx + 'px';
+      buddy.style.top = ny + 'px';
+      homePos['buddy'] = [nx, ny];
+    }
+    document.body.classList.add('chat');
+    const m = buddyMenu();
+    const mh = m.offsetHeight || 90;
+    m.style.left = Math.max(8, Math.round((window.innerWidth - 544) / 2)) + 'px';
+    m.style.top = (window.innerHeight - mh - 10) + 'px';
+  }
+  function exitChat(){
+    if (!document.body.classList.contains('chat')) return;
+    document.body.classList.remove('chat');
+    window.ipc.postMessage(JSON.stringify({cmd:'forcebar',value:'0'}));
+    const log = document.getElementById('chatlog');
+    if (log) log.innerHTML = '';
+    const buddy = slotOf('buddy');
+    if (buddy && buddy.dataset.preChat) {
+      const [x, y] = buddy.dataset.preChat.split(',').map(Number);
+      buddy.style.left = (x || 0) + 'px';
+      buddy.style.top = (y || 0) + 'px';
+      homePos['buddy'] = [x || 0, y || 0];
+      delete buddy.dataset.preChat;
+    }
+  }
+  // Risposta farlocca di buddy (solo UI, niente backend).
+  const FAKE = [
+    'Mmm, Interesting…',
+    'Aspetta, ci sto pensando.',
+    'Lo segno, non lo dimentico.',
+    'Fammi rivedere la domanda…',
+    'Hmm, quasi!',
+    'Ottima intuizione.',
+  ];
+  let fakeN = 0;
+  const pushBubble = (cls, txt) => {
+    const log = document.getElementById('chatlog');
+    if (!log) return null;
+    const b = document.createElement('div');
+    b.className = 'bubble' + (cls ? ' ' + cls : '');
+    b.textContent = txt;
+    log.appendChild(b);
+    while (log.children.length > 8) log.removeChild(log.firstChild);
+    return b;
+  };
+  const fakeReply = () => {
+    const t = pushBubble('them typing', '');
+    if (!t) return;
+    t.innerHTML = '<i></i><i></i><i></i>';
+    const f = buddyFrame();
+    try { f.contentWindow.postMessage({cmd:'react'}, '*'); } catch(_){}
+    setTimeout(() => {
+      t.classList.remove('typing');
+      t.textContent = FAKE[fakeN++ % FAKE.length];
+    }, 900);
+  };
+  const buddySend = () => {
+    const i = document.getElementById('buddyinput');
+    const txt = i.value.trim();
+    if (!txt) return;
+    try { enterChat(); } catch(_) {}
+    pushBubble('', txt);
+    i.value = '';
+    buddyGrow();
+    caretToBuddy();
+    fakeReply();
+  };
+  // Textarea che cresce (max ~6 righe, poi scrolla) + pill che segue.
+  // Sopra buddy cresce verso l'alto (placeMenu riposiziona).
+  const buddyGrow = () => {
+    const i = document.getElementById('buddyinput');
+    i.style.height = 'auto';
+    i.style.height = Math.min(i.scrollHeight, 130) + 'px';
+    const m = buddyMenu();
+    if (m.classList.contains('open') && m.dataset.above) placeMenu();
+  };
+  document.getElementById('buddyinput').addEventListener('input', () => {
+    buddyGrow();
+    caretToBuddy();
+  });
+  ['keyup', 'click', 'select'].forEach(t =>
+    document.getElementById('buddyinput').addEventListener(t, caretToBuddy));
+  document.getElementById('buddysend').onclick = buddySend;
+  document.getElementById('chatexit').onclick = e => {
+    e.stopPropagation();
+    exitChat();
+    toggleBuddyMenu(false);
+  };
+  document.getElementById('buddyinput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); buddySend(); }
+    e.stopPropagation();
+  });
+  document.addEventListener('pointerdown', e => {
+    const m = buddyMenu();
+    if (m.classList.contains('open') && !m.contains(e.target)) toggleBuddyMenu(false);
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (document.body.classList.contains('chat')) exitChat();
+      toggleBuddyMenu(false);
+    }
+  });
+  window.addEventListener('message', e => {
+    const d = e && e.data;
+    if (d && d.cmd === 'buddytoggle') {
+      if (document.body.classList.contains('chat')) exitChat();
+      else toggleBuddyMenu();
+    }
+  });
+  // Rotazione casuale ogni 10s con dissolvenza (preload + due layer).
+  const PHOTOS = [1015, 1016, 1018, 1036, 10, 17, 28, 1019, 1039, 1044];
+  const U = id => 'https://picsum.photos/id/' + id + '/1920/1080';
+  // Low locali (embedded nell'exe): istantanee, colori fedeli alla foto.
+  const US = id => 'http://searchhome.localhost/photos/' + id + '-low.jpg';
+  const bgA = document.getElementById('bgA');
+  const bgB = document.getElementById('bgB');
+  // Blur-up: low quality velocissima sfocata, poi la full dissolve il blur.
+  const putLow = (el, id) => {
+    el.dataset.photo = id;
+    el.dataset.sharp = '';
+    el.style.filter = 'blur(24px)';
+    el.style.backgroundImage = 'url("' + US(id) + '")';
+  };
+  // Blur-up vincolato all'espansione: la full si dissolve solo a reveal
+  // (fine espansione via Rust, o fallback). Prima resta la low sfocata.
+  let bgRevealed = false;
+  const fullCache = {};
+  window.__sw_bgReveal = () => {
+    bgRevealed = true;
+    [bgA, bgB].forEach(el => {
+      const id = el.dataset.photo;
+      if (id && fullCache[id] && !el.dataset.sharp) {
+        el.dataset.sharp = '1';
+        el.style.backgroundImage = 'url("' + U(id) + '")';
+        requestAnimationFrame(() => { el.style.filter = 'blur(0px)'; });
+      }
+    });
+  };
+  const sharpen = (el, id) => {
+    if (String(el.dataset.photo) !== String(id) || el.dataset.sharp) return;
+    const done = () => {
+      fullCache[id] = true;
+      if (String(el.dataset.photo) !== String(id) || el.dataset.sharp) return;
+      // Solo la prima home aspetta il reveal (fine espansione); le altre
+      // tab dissolvono appena la full e` pronta.
+      if (!bgRevealed && location.search.includes('boot')) return;
+      el.dataset.sharp = '1';
+      el.style.backgroundImage = 'url("' + U(id) + '")';
+      requestAnimationFrame(() => { el.style.filter = 'blur(0px)'; });
+      // Entrata hero: solo se e` il layer visibile (non lo stage nascosto).
+      if ((showingA && el === bgA) || (!showingA && el === bgB)) revealWidgets();
+    };
+    if (fullCache[id]) { done(); return; }
+    const im = new Image();
+    im.onload = done;
+    im.src = U(id);
+  };
+  const shuffle = a => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  let cur = 0, showingA = true;
+  putLow(bgA, PHOTOS[cur]);
+  sharpen(bgA, PHOTOS[cur]);
+  // Preload con conferma: si ruota solo su immagini davvero pronte,
+  // mai buchi durante il cambio.
+  const loaded = {};
+  PHOTOS.forEach(id => {
+    const im = new Image();
+    im.onload = () => { loaded[id] = true; };
+    im.onerror = () => { loaded[id] = false; };
+    im.src = U(id);
+  });
+  const readyIdx = () => PHOTOS.map((_, i) => i).filter(i => loaded[PHOTOS[i]] && PHOTOS[i] !== PHOTOS[cur]);
+  let queue = [];
+  // Mette la prossima gia` nel layer nascosto (low sfocata + sharpen in
+  // background): al cambio e` pronta, mai pezzi a mezz'aria.
+  const stageNext = () => {
+    if (!queue.length) queue = shuffle(readyIdx());
+    if (!queue.length) return;
+    const hid = showingA ? bgB : bgA;
+    if (String(hid.dataset.photo) === String(PHOTOS[queue[0]])) return;
+    putLow(hid, PHOTOS[queue[0]]);
+    sharpen(hid, PHOTOS[queue[0]]);
+  };
+  stageNext();
+  // Rotazione: aspetta che la full della prossima sia pronta (max ~4.5s),
+  // poi dissolvenza lenta. Mai nero: un layer resta sempre opaco.
+  let waitCount = 0;
+  const rotate = () => {
+    if (!queue.length) { stageNext(); if (!queue.length) return; }
+    const showEl = showingA ? bgB : bgA;
+    const hideEl = showingA ? bgA : bgB;
+    if (!showEl.dataset.sharp) {
+      waitCount++;
+      if (waitCount < 4) { setTimeout(rotate, 1500); return; }
+    }
+    waitCount = 0;
+    cur = queue.shift();
+    showEl.style.opacity = '1';
+    hideEl.style.opacity = '0';
+    sharpen(showEl, PHOTOS[cur]);
+    showingA = !showingA;
+    // Prepara la successiva SOLO a dissolvenza finita (1.4s): ridipingere
+    // subito il layer in uscita mostrerebbe la terza foto durante il fade.
+    setTimeout(stageNext, 1500);
+  };
+  setInterval(rotate, 10000);
+</script>
+</body></html>
