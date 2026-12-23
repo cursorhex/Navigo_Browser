@@ -1,0 +1,960 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:400;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-400.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:500;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-500.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:600;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-600.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:700;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-700.woff2') format('woff2')}
+  @font-face{font-family:'Montserrat';font-style:normal;font-weight:800;font-display:swap;src:url('http://searchhome.localhost/fonts/montserrat-800.woff2') format('woff2')}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  html{background:transparent}
+  body{
+    background:transparent;color:#e8e8e8;
+    /* Montserrat self-hosted, fallback Corbel/Segoe se il font non carica */
+    font:16px/1.25 Montserrat,Corbel,"Segoe UI Variable","Segoe UI",sans-serif;
+    user-select:none;-webkit-user-select:none;cursor:default;
+  }
+  .chrome{
+    display:flex;align-items:flex-start;gap:10px;
+    height:100%;padding:12px 12px 0 12px;
+  }
+  .nav{display:flex;gap:6px;padding-top:2px;align-self:flex-start}
+  .nav button{
+    width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.08);
+    background:rgba(32,32,34,.92);color:#c9c9c9;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .nav button:hover{background:rgba(64,64,66,.95);color:#fff}
+  .nav svg{width:16px;height:16px}
+  .pill{
+    flex:1 1 180px;min-width:180px;max-width:none;margin:0;height:44px;border-radius:22px;
+    display:flex;align-items:center;gap:8px;padding:0 8px 0 6px;
+    background:rgba(30,30,32,.94);
+    border:1px solid rgba(255,255,255,.09);
+    position:relative;
+  }
+  .pill:focus-within{border-color:rgba(255,255,255,.09)}
+  .pill .search-ico,.pill #addr,.pill .iconbtn{transition:opacity .2s ease .15s}
+  #addr{
+    flex:1;min-width:0;background:transparent;border:0;outline:0;
+    color:#f0f0f0;font-family:inherit;font-size:17px;height:100%;
+  }
+  #addr::placeholder{color:#7d7d7d;font-size:15px}
+  .iconbtn{
+    flex:none;width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;
+    background:transparent;color:#9a9a9a;display:flex;align-items:center;justify-content:center;
+  }
+  .iconbtn:hover{background:rgba(255,255,255,.09);color:#fff}
+  .iconbtn svg{width:15px;height:15px}
+  #enginebox svg{width:19px;height:19px;display:block}
+  #enginebox img{width:16px;height:16px;display:block}
+  #enginebox{display:flex;align-items:center;justify-content:center;color:#8c8c8c}
+  #enginebox img{filter:brightness(.55)}
+  /* tendina motori: vive dentro la pill, si apre sotto (webview allungata) */
+  #engmenu{
+    display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:50;
+    min-width:190px;padding:5px;border-radius:14px;
+    background:rgba(28,28,32,.98);border:1px solid rgba(255,255,255,.12);
+  }
+  #engmenu.open{display:block;animation:sgIn .45s cubic-bezier(.2,.8,.3,1)}  .engitem{
+    display:flex;align-items:center;gap:10px;width:100%;padding:0 12px;height:32px;
+    border:0;border-radius:9px;background:transparent;color:#a6a6a6;cursor:pointer;
+    font-family:inherit;font-size:13px;white-space:nowrap;
+    position:relative;z-index:1;
+  }
+  .engitem.on{color:#fff}
+  /* frame unico che scivola da un motore all'altro */
+  .engframe{
+    position:absolute;left:5px;right:5px;top:0;height:32px;border-radius:9px;
+    background:rgba(255,255,255,.09);pointer-events:none;
+    transition:transform .18s cubic-bezier(.2,.8,.3,1),opacity .15s ease;
+  }
+  .engitem svg{width:18px;height:18px;flex:none}
+  .engitem img{width:15px;height:15px;flex:none;filter:brightness(.65)}
+  .engitem .tick{margin-left:auto;color:#4a9eff;font-weight:700;display:none}
+  .engitem.sel .tick{display:inline}
+  /* menu impostazioni: stessa meccanica della tendina motori, a destra */
+  #setmenu{
+    display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:50;
+    min-width:215px;padding:5px;border-radius:14px;
+    background:rgba(30,30,32,.94);border:1px solid rgba(255,255,255,.09);
+  }
+  #setmenu.open{display:block;animation:sgIn .45s cubic-bezier(.2,.8,.3,1)}
+  .setitem{
+    display:flex;align-items:center;gap:10px;width:100%;padding:0 12px;height:32px;
+    border:0;border-radius:9px;background:transparent;color:#a6a6a6;cursor:pointer;
+    font-family:inherit;font-size:13px;white-space:nowrap;
+    position:relative;z-index:1;
+  }
+  .setitem.on{color:#fff}
+  .setitem .go{margin-left:auto;color:#7d7d7d;font-size:14px}
+  .setframe{
+    position:absolute;left:5px;right:5px;top:0;height:32px;border-radius:9px;
+    background:rgba(255,255,255,.09);pointer-events:none;
+    transition:transform .18s cubic-bezier(.2,.8,.3,1),opacity .15s ease;
+  }
+  /* suggerimenti omnibox: stessa meccanica della tendina motori
+     (menuopen allunga la webview); 4 righe singole da 34px. */
+  #suggest{
+    display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:60;
+    padding:5px;border-radius:14px;
+    background:rgba(30,30,32,.94);border:1px solid rgba(255,255,255,.09);
+  }
+  #suggest.open{display:block;animation:sgIn .45s cubic-bezier(.2,.8,.3,1)}
+  /* esce da dentro la pill: scende dall'alto sciogliendosi dal blur */
+  @keyframes sgIn{
+    from{opacity:0;transform:translateY(-14px);filter:blur(8px);clip-path:inset(0 0 100% 0)}
+    to{opacity:1;transform:translateY(0);filter:blur(0);clip-path:inset(0 0 0 0)}
+  }
+  .sgitem{
+    display:flex;align-items:center;gap:10px;width:100%;padding:0 12px;height:34px;
+    border:0;border-radius:9px;background:transparent;color:#d6d6d6;cursor:pointer;
+    font-family:inherit;font-size:13px;text-align:left;white-space:nowrap;
+    position:relative;z-index:1;
+  }
+  .sgitem.on{color:#fff}
+  /* frame unico che scivola da una scelta all'altra */
+  .sgframe{
+    position:absolute;left:5px;right:5px;top:0;height:34px;border-radius:9px;
+    background:rgba(255,255,255,.09);pointer-events:none;
+    transition:transform .18s cubic-bezier(.2,.8,.3,1),opacity .15s ease;
+  }
+  .sgtitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .sgurl{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;color:#7d7d7d;font-size:11px}
+  /* favicon con fallback lettera */
+  .tabfav,.sgfav{
+    position:relative;flex:none;width:16px;height:16px;border-radius:4px;overflow:hidden;
+    font-size:10px;font-weight:700;color:#fff;line-height:16px;text-align:center;
+  }
+  .tabfav img,.sgfav img{position:absolute;inset:0;width:100%;height:100%}
+  .sgfav.eng{background:transparent;display:flex;align-items:center;justify-content:center}
+  .sgfav.eng svg{width:14px;height:14px;display:block}
+  .sgfav.eng img{position:static;width:13px;height:13px;filter:brightness(.8)}
+  .sgitem b{color:#fff;font-weight:600}
+  .sgact{color:#4a9eff}
+  .win{display:flex;gap:2px;padding-top:4px;margin-right:8px;align-self:flex-start}
+  .win button{
+    width:36px;height:36px;border:0;border-radius:8px;cursor:pointer;
+    background:rgba(32,32,34,.92);color:#c9c9c9;font-size:12px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .win button:hover{background:rgba(70,70,72,.95);color:#fff}
+  #close:hover{background:#e81123;color:#fff}
+  .win svg{width:11px;height:11px}
+  /* indietro + avanti: unica pill con divisore centrale */
+  .navpair{
+    display:flex;
+    align-items:center;
+    height:40px;
+    border-radius:20px;
+    overflow:hidden;
+    background:rgba(32,32,34,.92);
+    border:1px solid rgba(255,255,255,.08);
+  }
+
+  .nav .navpair button{
+    position:relative;
+    width:40px;
+    height:38px;
+    border:0;
+    border-radius:0;
+    background:transparent;
+  }
+
+  .nav .navpair button:first-child{
+    border-radius:19px 0 0 19px;
+  }
+
+  .nav .navpair button:last-child{
+    border-radius:0 19px 19px 0;
+  }
+
+  .nav .navpair button:hover{
+    background:rgba(64,64,66,.95);
+    color:#fff;
+  }
+
+  .navpair button + button::before{
+    content:'';
+    position:absolute;
+    left:0;
+    top:50%;
+    transform:translateY(-50%);
+    width:1px;
+    height:20px;
+    background:rgba(255,255,255,.14);
+  }
+  /* --- tabs a destra della pill (la pill si stringe da sola via flex) --- */
+  .tabs{display:flex;align-items:stretch;gap:0;height:44px;padding:4px;flex:0 1 auto;width:max-content;max-width:none;min-width:0;background:rgba(30,30,32,.94);border:1px solid rgba(255,255,255,.09);border-radius:22px;transition:opacity .25s ease}
+  .tab{position:relative;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;flex:1 1 0;min-width:64px;max-width:180px;border-radius:18px;background:transparent;border:0;color:#b5b5b5;cursor:pointer;white-space:nowrap}
+  .tab:hover{background:rgba(255,255,255,.07);color:#fff}
+  .tab.active{background:transparent;color:#fff}
+  .tab + .tab::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:1px;height:20px;background:rgba(255,255,255,.14)}
+  .tab.active .tabtitle{padding-bottom:4px}
+  .tab.active .tabname{border-bottom:2px solid rgba(255,255,255,.45)}
+  .tabtitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  .tabclose{flex:none;width:20px;height:20px;border-radius:50%;border:0;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0;padding:0}
+  .tabclose:hover{background:rgba(255,255,255,.14)}
+  .tabclose svg{width:9px;height:9px}
+  /* drag tab: trascinata sopra, le altre scivolano per fare spazio */
+  .tab.dragging{position:relative;z-index:20;transition:none;opacity:.95}
+  .tab.shift{transition:transform .18s cubic-bezier(.2,.8,.3,1)}
+  /* comparsa in un gesto solo: lo slot si allarga mentre la tab intera
+     (testo gia` formato) scivola fuori dal + sciogliendosi dal blur */
+  @keyframes tabIn{
+    0%{max-width:0;min-width:0;padding-left:0;padding-right:0;opacity:0;transform:translateX(30px);filter:blur(8px)}
+    100%{max-width:180px;opacity:1;transform:none;filter:blur(0)}
+  }
+  .tab.tabIn{animation:tabIn .38s cubic-bezier(.2,.8,.3,1);overflow:hidden}
+  .tab.tabOut{opacity:0;filter:blur(8px);transform:scaleX(.3);min-width:0;max-width:0;padding-left:0;padding-right:0;transition:opacity .2s ease,filter .2s ease,transform .2s ease,max-width .2s ease,padding .2s ease}
+  #newtab{flex:none;align-self:center;width:36px;height:36px;margin-top:0;border-radius:50%;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05);color:#c9c9c9;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:opacity .25s ease}
+  #newtab:hover{background:rgba(64,64,66,.95);color:#fff}
+  #newtab svg{width:14px;height:14px}
+  body.mini .chrome{position:relative}
+  body.mini .tabs,body.mini #newtab{position:absolute;opacity:0;pointer-events:none}
+  /* --- mini: squash animato in linee (stagger nav → pill → win) --- */
+  .chrome{
+    transition:height .26s cubic-bezier(.32,.72,.24,1),padding .22s ease,background .2s ease
+  }
+  .chrome .nav,.chrome .pill,.chrome .win{
+    transition:height .55s cubic-bezier(.3,1.12,.4,1),width .55s cubic-bezier(.3,1.12,.4,1),max-width .55s cubic-bezier(.3,1.12,.4,1),transform .55s cubic-bezier(.3,1.12,.4,1),padding .25s ease,border-radius .25s ease,background .25s ease,opacity .2s ease,filter .3s ease
+  }
+  .nav button,.win button,.pill{
+    transition:height .55s cubic-bezier(.3,1.12,.4,1),width .55s cubic-bezier(.3,1.12,.4,1),border-radius .3s ease,background .25s ease,box-shadow .25s ease,opacity .2s ease,transform .55s cubic-bezier(.3,1.12,.4,1),filter .3s ease;
+    transform-origin:center
+  }
+  .nav button svg,.win button svg{transition:opacity .2s ease .15s,transform .3s cubic-bezier(.3,1.45,.4,1) .15s}
+  @keyframes lineIn{from{opacity:0;transform:scaleX(.4);filter:blur(6px)}to{opacity:1;transform:scaleX(1) scaleY(var(--sy,1));filter:blur(0)}}
+  body.mini .nav button{transition-delay:0s;--sy:.6;transform:scaleY(.6);animation:lineIn .4s cubic-bezier(.25,.9,.35,1) backwards}
+  body.mini .pill{transition-delay:.05s;--sy:.45;transform:scaleY(.45);animation:lineIn .4s .05s cubic-bezier(.25,.9,.35,1) backwards}
+  body.mini .win button{transition-delay:.1s;--sy:.6;transform:scaleY(.6);animation:lineIn .4s .1s cubic-bezier(.25,.9,.35,1) backwards}
+  body:not(.mini) .nav button{transition-delay:.1s}
+  body:not(.mini) .pill{transition-delay:.05s}
+  body:not(.mini) .win button{transition-delay:0s}
+  body.mini{
+    /* niente fondo: linee fluttuanti sopra la pagina (mai frame opaco) */
+    background:transparent;transition:opacity .6s ease
+  }
+  /* scroll giu`: linee in dissolvenza lenta (ma mai durante il loading) */
+  body.mini.nolines:not(.loading){opacity:0}
+  body.mini .chrome{
+    height:10px;padding:0 14px;gap:10px;align-items:center;overflow:hidden;
+    background:transparent
+  }
+  body.mini .nav{gap:5px;padding-top:0;align-items:center}
+  body.mini .navpair{
+    height:3px;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    overflow:visible;
+    gap:5px;
+  }
+
+  body.mini .navpair button + button::before{
+    display:none;
+  }
+  body.mini .nav button{
+    width:26px;height:3px;border-radius:2px;border:0;overflow:hidden;
+    background:rgba(255,255,255,.5);padding:0;
+    /* alone scuro: leggibili anche su pagine chiare */
+    box-shadow:0 0 4px rgba(0,0,0,.8);
+  }
+  body.mini .nav button:hover{background:rgba(255,255,255,.55)}
+  body.mini .nav button svg,body.mini .win button svg{opacity:0;transform:scale(.3);transition-delay:0s}
+  body.mini .pill{
+    flex:1;max-width:360px;height:3px;border-radius:2px;padding:0;
+    background:rgba(255,255,255,.45);border:0;box-shadow:0 0 4px rgba(0,0,0,.8);margin:0 auto;
+    position:relative;overflow:hidden
+  }
+  body.mini .pill .search-ico,body.mini .pill #addr,body.mini .pill .iconbtn{
+    opacity:0;pointer-events:none;transition-delay:0s
+  }
+  body.mini .win{gap:4px;padding-top:0;align-items:center}
+  body.mini .win button{
+    width:26px;height:3px;border-radius:2px;box-shadow:0 0 4px rgba(0,0,0,.8);padding:0;
+    background:rgba(255,255,255,.5);font-size:0;overflow:hidden
+  }
+  body.mini .win button:hover{background:rgba(255,255,255,.55)}
+  body.mini #close:hover{background:#e81123}
+  /* loading da espansa: banda blu che scorre sullo sfondo pill */
+  body.loading:not(.mini) .pill{
+    background:
+      linear-gradient(100deg, transparent 30%, rgba(74,158,255,.4) 50%, transparent 70%),
+      rgba(30,30,32,.94);
+    background-size:250% 100%, auto;
+    animation:loadpill 1.2s linear infinite;
+  }
+  @keyframes loadpill{from{background-position:120% 0,0 0}to{background-position:-120% 0,0 0}}
+  /* loading da mini: la pill cresce un po' col testo dentro + progress */
+  body.mini.loading .chrome{
+    height:40px;padding:0 14px;gap:10px;align-items:center;overflow:hidden;
+    background:transparent;position:relative
+  }
+  /* le 6 linee restano dov'erano (in alto), non seguono la pill */
+  body.mini.loading .nav,body.mini.loading .win{align-self:flex-start;margin-top:3.5px}
+  body.mini.loading .pill{
+    flex:1;max-width:360px;height:34px;border-radius:17px;padding:0 14px;
+    transform:none;animation:none;
+    background:
+      linear-gradient(100deg, transparent 30%, rgba(74,158,255,.4) 50%, transparent 70%),
+      rgba(30,30,32,.94);
+    background-size:250% 100%, auto;
+    animation:loadpill 1.2s linear infinite;
+    border:1px solid rgba(255,255,255,.09);box-shadow:none;margin:0 auto;
+    display:flex;align-items:center;overflow:hidden;position:relative
+  }
+  body.mini.loading .pill #addr{
+    display:block;flex:1;min-width:0;opacity:1;
+    font-size:12.5px;color:#e8e8e8;background:transparent;border:0;outline:0;
+  }
+  body.mini.loading .pill .search-ico,body.mini.loading .pill .iconbtn{display:none}
+</style></head>
+<body>
+  <div class="chrome">
+    <div class="nav">
+      <div class="navpair">
+        <button id="back" title="Indietro"><svg viewBox="0 0 24 24" fill="none"><path d="M15 5 9 12l6 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="fwd" title="Avanti"><svg viewBox="0 0 24 24" fill="none"><path d="M9 5l6 7-6 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <button id="rel" title="Ricarica"><svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M13.7071 1.29289C14.0976 1.68342 14.0976 2.31658 13.7071 2.70711L12.4053 4.00896C17.1877 4.22089 21 8.16524 21 13C21 17.9706 16.9706 22 12 22C7.02944 22 3 17.9706 3 13C3 12.4477 3.44772 12 4 12C4.55228 12 5 12.4477 5 13C5 16.866 8.13401 20 12 20C15.866 20 19 16.866 19 13C19 9.2774 16.0942 6.23349 12.427 6.01281L13.7071 7.29289C14.0976 7.68342 14.0976 8.31658 13.7071 8.70711C13.3166 9.09763 12.6834 9.09763 12.2929 8.70711L9.29289 5.70711C9.10536 5.51957 9 5.26522 9 5C9 4.73478 9.10536 4.48043 9.29289 4.29289L12.2929 1.29289C12.6834 0.902369 13.3166 0.902369 13.7071 1.29289Z"/></svg></button>
+      <button id="home" title="Home"><svg viewBox="0 0 24 24" fill="none"><path d="M2 12.2039C2 9.91549 2 8.77128 2.5192 7.82274C3.0384 6.87421 3.98695 6.28551 5.88403 5.10813L7.88403 3.86687C9.88939 2.62229 10.8921 2 12 2C13.1079 2 14.1106 2.62229 16.116 3.86687L18.116 5.10812C20.0131 6.28551 20.9616 6.87421 21.4808 7.82274C22 8.77128 22 9.91549 22 12.2039V13.725C22 17.6258 22 19.5763 20.8284 20.7881C19.6569 22 17.7712 22 14 22H10C6.22876 22 4.34315 22 3.17157 20.7881C2 19.5763 2 17.6258 2 13.725V12.2039Z" stroke="currentColor" stroke-width="2.2"/><path d="M9 16C9.85038 16.6303 10.8846 17 12 17C13.1154 17 14.1496 16.6303 15 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="pill">
+      <button id="engine" class="iconbtn" title="Motore di ricerca"><span id="enginebox"></span></button>
+      <input id="addr" placeholder="Cerca o digita un indirizzo" spellcheck="false" autocomplete="off">
+      <div id="engmenu"></div>
+      <div id="suggest"></div>
+      <div id="setmenu"></div>
+      <button id="settings" class="iconbtn" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button id="read" class="iconbtn" title="Reading mode"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h7"/></svg></button>
+    </div>
+    <div class="tabs" id="tabs"><button id="newtab" title="Nuova scheda"></button></div>
+    <div class="win">
+      <button id="min" title="Riduci"><svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 6h9"/></svg></button>
+      <button id="max" title="Ingrandisci"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="8" height="8" rx="1.5"/></svg></button>
+      <button id="close" title="Chiudi"><svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </div>
+<script>
+  const $ = id => document.getElementById(id);
+  const send = o => window.ipc.postMessage(JSON.stringify(o));
+  let mini = false;
+  // Motori di ricerca: icona nella pill + tendina (niente rotazione).
+  // Licenze icone: papera, albero e leone = SVGRepo (verificare licenza
+  // sulle pagine), Google = marchio (CDN).
+  const SVG_DUCK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="currentColor"><g><path d="M442.973,250.491c-25.635,18.05-196.165,53.474-141.134-74.936c3.975-11.693,6.732-29.452,6.732-42.457 c0-64.839-53.389-117.403-119.24-117.403c-50.361,0-93.398,30.764-110.867,74.224c-34.196,6.826-42.062-6.929-48.861-22.794 C22.261,50.005,3.509,54.898,0.255,76.915c-2.288,15.462,10.727,57.347,44.004,70.52c-9.423,4.482-17.365,10.671-24.444,18.754 c-9.507,10.877,2.654,29.198,16.147,24.566c12.733-4.37,32.433-6.001,45.419-6.358c5.814,13.109,13.09,24.398,19.972,33.568 c7.351,9.799-3.319,16.916-25.936,53.812c-30.979,50.549-35.874,117.403,2.992,165.822 c46.497,57.937,139.418,58.706,242.137,58.706c141.998,0,178.706-146.076,188.466-205.456 C521.529,214.702,493.813,214.702,442.973,250.491z M153.119,131.945c-10.802,0-19.559-8.758-19.559-19.569 c0-10.802,8.758-19.569,19.559-19.569c10.811,0,19.569,8.767,19.569,19.569C172.688,123.187,163.93,131.945,153.119,131.945z"/></g></svg>';
+  const SVG_TREE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><g><path d="M4 4C4 1.79086 5.79086 0 8 0C9.86384 0 11.4299 1.27477 11.874 3H12C14.2091 3 16 4.79086 16 7C16 9.20914 14.2091 11 12 11H9V14H11V16H5V14H7V11H3.5C1.567 11 0 9.433 0 7.5C0 5.567 1.567 4 3.5 4H4Z" fill="currentColor"/></g></svg>';
+  const SVG_LION = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="currentColor"><g><path d="M475.361,255.573c-1.705-2.996-1.697-6.572,0.032-9.56c1.737-2.988,4.964-4.996,8.645-5.403l18.029-1.975 c3.705-0.406,6.948-2.454,8.661-5.466c1.721-3.035,1.697-6.629-0.08-9.616c0,0-65.292-114.919-89.91-152.397 C391.921,27.28,371.293,22.611,313.65,22.611h-57.643h-57.651c-57.651,0-78.262,4.669-107.088,48.544 C66.65,108.634,1.351,223.553,1.351,223.553c-1.777,2.988-1.8,6.582-0.072,9.616c1.714,3.012,4.956,5.06,8.66,5.466l18.03,1.975 c3.681,0.406,6.908,2.414,8.645,5.403c1.729,2.988,1.744,6.564,0.032,9.56L1.287,317.431c-1.737,3.043-1.697,6.668,0.104,9.688 c1.809,3.011,5.139,4.995,8.884,5.306l37.558,3.107c3.186,0.271,6.119,1.777,8.031,4.119c1.92,2.35,2.637,5.33,2,8.198 l-10.812,48.074c-0.702,3.075,0.175,6.27,2.39,8.668c2.215,2.414,5.505,3.76,8.964,3.68l50.838-1.259 c5.673-0.136,10.589,3.586,11.465,8.693l6.605,38.585c0.502,2.932,2.358,5.513,5.114,7.106c2.741,1.586,6.119,2.008,9.218,1.172 l50.616-13.56c3.697-0.996,7.72-0.191,10.621,2.127l44.696,35.725c2.414,1.928,5.474,2.725,8.429,2.486 c2.948,0.239,6.007-0.557,8.421-2.486l44.696-35.725c2.9-2.318,6.908-3.123,10.621-2.127l50.616,13.56 c3.1,0.836,6.477,0.414,9.218-1.172c2.757-1.593,4.613-4.174,5.115-7.106l6.596-38.585c0.893-5.107,5.8-8.828,11.474-8.693 l50.838,1.259c3.45,0.08,6.749-1.266,8.956-3.68c2.207-2.398,3.098-5.593,2.398-8.668l-10.812-48.074 c-0.637-2.868,0.08-5.848,2-8.198c1.904-2.342,4.836-3.848,8.031-4.119l37.558-3.107c3.744-0.311,7.075-2.295,8.884-5.306 c1.809-3.02,1.84-6.645,0.104-9.688L475.361,255.573z M109.594,148.804c0,0-32.634-19.177-18.022-44.744 c15.21-26.626,48.075-11.194,48.075-11.194L109.594,148.804z M329.784,365.362c-1.72,7.664-8.588,19.169-22.324,19.169 c-8.812,0-30.323,0-44.624,0c0,0-5.761,0-13.736,0c-14.301,0-35.82,0-44.641,0c-13.727,0-20.603-11.505-22.316-19.169 c-0.709-3.163-3.458-11.082-6.438-19.312c19.607,1.131,45.278-1.809,78.756-12.597c29.152,9.386,52.409,12.859,70.885,12.859 c3.88,0,7.489-0.207,10.955-0.486C333.289,354.128,330.493,362.175,329.784,365.362z M375.365,184.912l-12.876,25.129 c0,0,3.578,45.995,6.446,75.402c2.478,25.415-13.194,63.491-102.522,29.216c2.254-1.067,4.35-2.422,5.99-4.151l18.835-19.974 c4.709-4.987,5.505-11.696,2.056-17.305c-0.342-0.558-0.749-1.075-1.155-1.578l-8.023-25.543c-0.406-1.29-1.777-2.12-3.227-1.928 c-1.434,0.192-2.502,1.339-2.502,2.693v17.44c-1.115-0.144-2.254-0.247-3.401-0.247h-18.851h-18.858 c-1.785,0-3.554,0.216-5.243,0.574v-17.768c0-1.354-1.052-2.501-2.494-2.693c-1.442-0.191-2.82,0.638-3.227,1.928l-9.728,30.952 l0.861-0.334c-1.402,4.741-0.183,9.824,3.561,13.807l18.859,19.974c1.617,1.697,3.649,3.036,5.88,4.104 c-89.465,34.354-105.16-3.745-102.674-29.168c2.868-29.407,6.445-75.402,6.445-75.402l-12.875-25.129 c-11.592-15.735-13.624-22.698-7.736-34.474l17.822-36.394c7.106-14.23,25.208-21.679,42.338-17.44l66.941,28.227l66.933-28.227 c17.13-4.239,35.223,3.21,42.337,17.44l17.815,36.394C388.997,162.214,386.957,169.177,375.365,184.912z M402.413,148.804 l-30.052-55.938c0,0,32.865-15.432,48.074,11.194C435.031,129.627,402.413,148.804,402.413,148.804z"/><path d="M196.381,190.553c-8.804,0-15.959,6.645-15.959,14.851c0,8.198,7.155,14.844,15.959,14.844 c8.812,0,15.958-6.645,15.958-14.844C212.339,197.198,205.193,190.553,196.381,190.553z"/><path d="M315.618,190.553c-8.812,0-15.95,6.645-15.95,14.851c0,8.198,7.139,14.844,15.95,14.844 c8.812,0,15.959-6.645,15.959-14.844C331.577,197.198,324.43,190.553,315.618,190.553z"/></g></svg>';
+  const ENGINES = [
+    {name:'DuckDuckGo', tpl:'https://duckduckgo.com/?q=%s', svg:SVG_DUCK},
+    {name:'Google', tpl:'https://www.google.com/search?q=%s', img:'https://cdn.simpleicons.org/google/FFFFFF'},
+    {name:'Ecosia', tpl:'https://www.ecosia.org/search?q=%s', svg:SVG_TREE},
+    {name:'Brave', tpl:'https://search.brave.com/search?q=%s', svg:SVG_LION},
+  ];
+  let ei = 0;
+  const engineIcon = g => g.svg ? g.svg : ('<img src="' + g.img + '" alt="" width="16" height="16">');
+  const applyEngine = () => {
+    const g = ENGINES[ei];
+    $('enginebox').innerHTML = engineIcon(g);
+    $('engine').title = g.name + ' (clicca per scegliere)';
+    document.querySelectorAll('.engitem').forEach((el, i) => {
+      el.classList.toggle('sel', i === ei);
+    });
+    try { localStorage.setItem('__sw_engine', g.tpl); } catch(_){}
+  };
+  try {
+    const saved = localStorage.getItem('__sw_engine');
+    const idx = ENGINES.findIndex(g => g.tpl === saved);
+    if (idx >= 0) ei = idx;
+  } catch(_){}
+  // Costruisci voci tendina una volta.
+  const menu = $('engmenu');
+  const engFrame = document.createElement('div');  engFrame.className = 'engframe';
+  engFrame.style.opacity = '0';
+  menu.appendChild(engFrame);
+  let engHover = -1;
+  function moveEngFrame(){
+    const items = menu.querySelectorAll('.engitem');
+    items.forEach((el, i) => el.classList.toggle('on', i === engHover));
+    if (engHover < 0) {
+      engFrame.style.opacity = '0';
+    } else {
+      engFrame.style.opacity = '1';
+      engFrame.style.transform = 'translateY(' + (5 + engHover * 32) + 'px)';
+    }
+  }
+  ENGINES.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.className = 'engitem';
+    b.innerHTML = engineIcon(g) + '<span>' + g.name + '</span><span class="tick">✓</span>';
+    b.onmouseenter = () => { engHover = i; moveEngFrame(); };
+    b.onmousedown = e => { if (e.button === 0) selectEngine(i); };
+    b.onclick = () => selectEngine(i);
+    menu.appendChild(b);
+  });
+  menu.onmouseleave = () => { engHover = -1; moveEngFrame(); };
+  // Cambio motore: applica, chiudi e avvisa Rust (persiste tra riavvii).
+  function selectEngine(i){
+    if (menuOpen) closeEngineMenu();
+    else if (window.closeEngineMenu) window.closeEngineMenu();
+    if (i === ei) { applyEngine(); return; }
+    ei = i;
+    applyEngine();
+    send({cmd:'engine', value: ENGINES[ei].tpl});
+  }
+  // Da Rust all'avvio: motore ricordato (niente send-back).
+  window.setEngine = tpl => {
+    const i = ENGINES.findIndex(g => g.tpl === tpl);
+    if (i >= 0 && i !== ei) { ei = i; applyEngine(); }
+  };
+  applyEngine();
+  let menuOpen = false;
+  function openEngineMenu(){
+    if (menuOpen || mini) return;
+    closeSuggest();
+    closeSettings();
+    menuOpen = true;
+    menu.classList.add('open');
+    send({cmd:'menuopen'});
+  }
+  function closeEngineMenu(){
+    if (!menuOpen) return;
+    menuOpen = false;
+    engHover = -1;
+    menu.classList.remove('open');
+    send({cmd:'menuclose'});
+  }
+  window.closeEngineMenu = closeEngineMenu;
+  $('engine').onclick = () => { menuOpen ? closeEngineMenu() : openEngineMenu(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeEngineMenu(); closeSettings(); } });
+  const navSend = () => send({cmd:'nav', value: $('addr').value, engine: ENGINES[ei].tpl});
+  // ---- suggerimenti omnibox dalla cronologia (Rust pusha via setHist) ----
+  let histCache = [];
+  function hostOf(u){
+    try { return new URL(u).host; } catch(_) { return ''; }
+  }
+  function favURL(host){
+    return host ? ('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host)) : '';
+  }
+  function favEl(host, cls){
+    const sp = document.createElement('span');
+    sp.className = cls;
+    if (!host) return sp;
+    // Neutro semitrasparente (niente tinte): se l'icona manca resta discreto.
+    sp.style.background = 'rgba(255,255,255,.14)';
+    sp.style.color = 'rgba(255,255,255,.85)';
+    sp.textContent = host[0].toUpperCase();
+    const img = document.createElement('img');
+    img.src = favURL(host);
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => img.remove();
+    sp.appendChild(img);
+    return sp;
+  }
+  function esc(s){
+    return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function hi(text, q){
+    const t = esc(text), e = esc(q);
+    if (!e) return t;
+    const i = t.toLowerCase().indexOf(e.toLowerCase());
+    if (i < 0) return t;
+    return t.slice(0, i) + '<b>' + t.slice(i, i + e.length) + '</b>' + t.slice(i + e.length);
+  }
+  window.setHist = list => {
+    histCache = Array.isArray(list) ? list : [];
+    const n = {};
+    histCache.forEach(it => {
+      it.host = hostOf(it.url);
+      n[it.url] = (n[it.url] || 0) + 1;
+    });
+    histCache.forEach(it => { it.n = n[it.url] || 0; });
+  };
+  let sgSel = -1, sgHover = -1, sgItems = [], sgQ = '';
+  function closeSuggest(){
+    const box = $('suggest');
+    if (!box.classList.contains('open')) return;
+    box.classList.remove('open');
+    sgSel = -1; sgHover = -1; sgItems = [];
+    send({cmd:'menuclose'});
+  }
+  function shortHost(u){
+    try {
+      const x = new URL(u);
+      return x.host + (x.pathname.length > 1 ? x.pathname : '');
+    } catch(_) { return u; }
+  }
+  function openSuggest(items){
+    if (window.closeEngineMenu) window.closeEngineMenu();
+    if (window.closeSettings) window.closeSettings();
+    sgItems = items; sgSel = -1; sgHover = -1;
+    const box = $('suggest');
+    const wasOpen = box.classList.contains('open');
+    box.innerHTML = '';
+    const frame = document.createElement('div');
+    frame.className = 'sgframe';
+    frame.style.opacity = '0';
+    box.appendChild(frame);
+    items.forEach((it, i) => {
+      const b = document.createElement('button');
+      b.className = 'sgitem';
+      if (it.engine) {
+        const f = document.createElement('span');
+        f.className = 'sgfav eng';
+        const g = ENGINES[it.ei] || ENGINES[ei];
+        f.innerHTML = engineIcon(g);
+        b.appendChild(f);
+      } else {
+        b.appendChild(favEl(it.host || '', 'sgfav'));
+      }
+      const t = document.createElement('span');
+      t.className = 'sgtitle';
+      t.innerHTML = hi(it.title || it.url, sgQ);
+      const u = document.createElement('span');
+      u.className = 'sgurl';
+      u.textContent = it.engine ? (it.engine + ' — cerca') : shortHost(it.url);
+      b.appendChild(t); b.appendChild(u);
+      b.onmouseenter = () => { sgHover = i; moveFrame(); };
+      b.onmousedown = e => { if (e.button === 0) { e.preventDefault(); goSuggest(i); } };
+      box.appendChild(b);
+    });
+    box.onmouseleave = () => { sgHover = -1; moveFrame(); };
+    box.classList.add('open');
+    moveFrame();
+    if (!wasOpen) send({cmd:'menuopen'});
+  }
+  // Il frame scivola sull'indice hoverato (o selezionato da tastiera).
+  function moveFrame(){
+    const box = $('suggest');
+    const frame = box.querySelector('.sgframe');
+    if (!frame) return;
+    const idx = sgHover >= 0 ? sgHover : sgSel;
+    box.querySelectorAll('.sgitem').forEach((el, i) => el.classList.toggle('on', i === idx));
+    if (idx < 0) {
+      frame.style.opacity = '0';
+    } else {
+      frame.style.opacity = '1';
+      frame.style.transform = 'translateY(' + (5 + idx * 34) + 'px)';
+    }
+  }
+  function paintSgSel(){ moveFrame(); }
+  function goSuggest(i){
+    const it = sgItems[i];
+    closeSuggest();
+    if (!it) return;
+    $('addr').value = it.url;
+    $('addr').blur();
+    send({cmd:'nav', value: it.url, engine: ENGINES[ei].tpl});
+  }
+  function looksURL(q){
+    return q && !/\s/.test(q) && (q.includes('.') || q.startsWith('localhost'));
+  }
+  // Ranking: qualita match + frequenza + recenza (7gg).
+  function scoreItem(it, q){
+    const u = (it.url || '').toLowerCase(), t = (it.title || '').toLowerCase(), h = (it.host || '').toLowerCase();
+    let s;
+    if (h.startsWith(q) || u.startsWith(q)) s = 100;
+    else if (t.startsWith(q)) s = 80;
+    else if (u.includes(q) || h.includes(q)) s = 50;
+    else if (t.includes(q)) s = 30;
+    else return -1;
+    s += Math.min(20, (it.n || 0) * 2);
+    if (it.ts && it.ts > Date.now() / 1000 - 7 * 86400) s += 10;
+    return s;
+  }
+  function refreshSuggest(){
+    if (mini || document.activeElement !== $('addr')) { closeSuggest(); return; }
+    const raw = $('addr').value.trim();
+    const q = raw.toLowerCase();
+    if (q.length < 2) { closeSuggest(); return; }
+    sgQ = raw;
+    const items = [];
+    // Riga azione per prima: vai all'URL oppure cerca col motore.
+    if (looksURL(q)) {
+      const probe = q.includes('://') ? q : ('http://' + q);
+      items.push({url: raw, title: 'Vai a ' + raw, host: hostOf(probe), action: true});
+    } else {
+      items.push({url: raw, title: 'Cerca "' + raw + '"', host: '', action: true, engine: ENGINES[ei].name, ei: ei});
+    }
+    const scored = [];
+    let seen = 0;
+    for (const it of histCache) {
+      const s = scoreItem(it, q);
+      if (s >= 0) scored.push([s, it]);
+      if (++seen >= 300 || scored.length >= 60) break;
+    }
+    scored.sort((a, b) => b[0] - a[0]);
+    scored.slice(0, 3).forEach(([s, it]) => items.push(it));
+    // Stessa lista di prima: aggiorna solo selezione.
+    if (items.length === sgItems.length && items.every((it, i) => it.url === sgItems[i].url && it.ei === sgItems[i].ei)) return;
+    openSuggest(items);
+  }
+  $('addr').addEventListener('input', refreshSuggest);
+  $('addr').addEventListener('blur', () => setTimeout(closeSuggest, 120));
+  $('addr').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (sgSel >= 0) goSuggest(sgSel);
+      else { closeSuggest(); navSend(); }
+    }
+    if (e.key === 'ArrowDown' && sgItems.length) {
+      e.preventDefault();
+      sgSel = (sgSel + 1) % sgItems.length;
+      paintSgSel();
+    }
+    if (e.key === 'ArrowUp' && sgItems.length) {
+      e.preventDefault();
+      sgSel = (sgSel - 1 + sgItems.length) % sgItems.length;
+      paintSgSel();
+    }
+    if (e.key === 'Escape') closeSuggest();
+    if ((e.ctrlKey || e.metaKey) && (e.key === 't' || e.key === 'T')) {
+      e.preventDefault();
+      send({cmd:'newtab'});
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'w' || e.key === 'W')) {
+      e.preventDefault();
+      send({cmd:'closetab'});
+    }
+    e.stopPropagation();
+  });
+  // Pulsanti su mousedown (il primo click dopo un cambio focus tra WebView
+  // puo` andare perso per l'attivazione: mousedown arriva sempre). Il click
+  // resta come backup (tastiera), con dedupe anti-doppio invio.
+  const firedAt = {};
+  const fire = cmd => {
+    const t = performance.now();
+    if (firedAt[cmd] && t - firedAt[cmd] < 150) return;
+    firedAt[cmd] = t;
+    send({cmd});
+  };
+  const pressable = (id, cmd) => {
+    $(id).onmousedown = e => { if (e.button === 0) fire(cmd); };
+    $(id).onclick = () => fire(cmd);
+  };
+  pressable('home', 'home');
+  pressable('back', 'back');
+  pressable('fwd', 'fwd');
+  pressable('rel', 'reload');
+  pressable('read', 'read');
+  pressable('min', 'min');
+  pressable('max', 'maxtoggle');
+  pressable('close', 'close');
+  // ---- menu impostazioni: tendina con pannello homepage + pick ----
+  const setmenu = $('setmenu');
+  const setFrame = document.createElement('div');
+  setFrame.className = 'setframe';
+  setFrame.style.opacity = '0';
+  setmenu.appendChild(setFrame);
+  let setOpen = false, setHover = -1;
+  function moveSetFrame(){
+    const items = setmenu.querySelectorAll('.setitem');
+    items.forEach((el, i) => el.classList.toggle('on', i === setHover));
+    if (setHover < 0 || !items.length) {
+      setFrame.style.opacity = '0';
+    } else {
+      setFrame.style.opacity = '1';
+      setFrame.style.transform = 'translateY(' + (5 + setHover * 32) + 'px)';
+    }
+  }
+  function setRow(label, go){
+    const b = document.createElement('button');
+    b.className = 'setitem';
+    const t = document.createElement('span');
+    t.textContent = label;
+    b.appendChild(t);
+    if (go) {
+      const g = document.createElement('span');
+      g.className = 'go';
+      g.textContent = '›';
+      b.appendChild(g);
+    }
+    return b;
+  }
+  function paintSettings(){
+    setmenu.querySelectorAll('.setitem').forEach(el => el.remove());
+    setHover = -1;
+    const rows = [];
+    const r1 = setRow('Personalizza homepage', true);
+    r1.onclick = () => { closeSettings(); send({cmd:'edithome'}); };
+    const r2 = setRow('Nascondi elemento', false);
+    r2.onclick = () => { closeSettings(); fire('pick'); };
+    const r3 = setRow('Ripristina nascosti', false);
+    r3.onclick = () => { closeSettings(); send({cmd:'unhide'}); };
+    rows.push(r1, r2, r3);
+    rows.forEach((r, i) => {
+      r.onmouseenter = () => { setHover = i; moveSetFrame(); };
+      setmenu.appendChild(r);
+    });
+    setmenu.onmouseleave = () => { setHover = -1; moveSetFrame(); };
+    moveSetFrame();
+  }
+  function openSettings(){
+    if (setOpen || mini) return;
+    closeSuggest();
+    if (window.closeEngineMenu) window.closeEngineMenu();
+    setOpen = true;
+    paintSettings();
+    setmenu.classList.add('open');
+    send({cmd:'menuopen'});
+  }
+  function closeSettings(){
+    if (!setOpen) return;
+    setOpen = false;
+    setHover = -1;
+    setmenu.classList.remove('open');
+    send({cmd:'menuclose'});
+  }
+  window.closeSettings = closeSettings;
+  $('settings').onclick = () => { setOpen ? closeSettings() : openSettings(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
+  paintSettings();
+  // ---- tabs ( guidate da Rust: renderTabs riceve [{id,title,active}] ) ----
+  const X_SVG = '<svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
+  const PLUS_SVG = '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>';
+  let tabs = [], activeTab = null;
+  const tabEls = new Map(); // tid -> nodo (niente querySelector fragili)
+  function buildTab(t){
+    const el = document.createElement('div');
+    el.className = 'tab' + (t.id === activeTab ? ' active' : '');
+    el.dataset.tid = String(t.id);
+    el.dataset.host = t.host || '';
+    el.title = t.title || 'Nuova scheda';
+    el.appendChild(favEl(t.host || '', 'tabfav'));
+    const tt = document.createElement('span');
+    tt.className = 'tabtitle';
+    const tn = document.createElement('span');
+    tn.className = 'tabname';
+    tn.textContent = t.title || 'Nuova scheda';
+    tt.appendChild(tn);
+    const x = document.createElement('button');
+    x.className = 'tabclose';
+    x.title = 'Chiudi scheda';
+    x.innerHTML = X_SVG;
+    x.onclick = e => { e.stopPropagation(); closeTab(t.id); };
+    el.onclick = () => { if (el.dataset.noclick) return; activateTab(t.id); };
+    el.onpointerdown = e => tabDragStart(e, el, t.id);
+    el.appendChild(tt); el.appendChild(x);
+    return el;
+  }
+  // Comparsa one-shot garantita: la classe viene rimossa a fine animazione,
+  // cosi` non puo` mai ripartire sui nodi esistenti.
+  function armTabIn(el){
+    el.classList.add('tabIn');
+    let done = false;
+    const off = () => {
+      if (done) return;
+      done = true;
+      el.classList.remove('tabIn');
+    };
+    // solo la fine dell'animazione del nodo (quelle dei figli bubblano)
+    el.addEventListener('animationend', e => { if (e.target === el) off(); }, {once:true});
+    setTimeout(off, 500);
+  }
+  window.renderTabs = list => {
+    list = Array.isArray(list) ? list : [];
+    const box = $('tabs');
+    const plus = $('newtab');
+    const ids = new Set(list.map(t => String(t.id)));
+    // chiuse: dissolvenza + collasso, poi rimozione dal DOM
+    for (const [tid, el] of Array.from(tabEls)) {
+      if (!ids.has(tid) && !el.classList.contains('tabOut')) {
+        el.classList.add('tabOut');
+        tabEls.delete(tid);
+        const dead = el;
+        setTimeout(() => dead.remove(), 220);
+      }
+    }
+    const a = list.find(t => t.active);
+    activeTab = a ? a.id : null;
+    list.forEach(t => {
+      const tid = String(t.id);
+      let el = tabEls.get(tid);
+      if (el && el.isConnected) {
+        // esistente: tocca il DOM solo se qualcosa e` davvero cambiato
+        const isA = t.id === activeTab;
+        if (el.classList.contains('active') !== isA) el.classList.toggle('active', isA);
+        const want = t.title || 'Nuova scheda';
+        if (el.title !== want) el.title = want;
+        const nm = el.querySelector('.tabname');
+        if (nm && nm.textContent !== want) nm.textContent = want;
+        const wh = t.host || '';
+        if (el.dataset.host !== wh) {
+          el.dataset.host = wh;
+          const old = el.querySelector('.tabfav');
+          if (old) old.replaceWith(favEl(wh, 'tabfav'));
+        }
+      } else {
+        el = buildTab(t);
+        tabEls.set(tid, el);
+        // Su barra mini il contenitore sfuma gia` dentro (expand): niente
+        // doppia animazione. Solo a barra espansa la tab entra da sola.
+        if (!mini) armTabIn(el);
+        box.insertBefore(el, plus);
+      }
+    });
+    // Riordina come la lista SENZA toccare i nodi gia` al posto giusto:
+    // re-inserire un nodo fa ripartire le sue animazioni (Blink).
+    // (Le chiuse in uscita restano finche` l'animazione finisce.)
+    let anchor = plus;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const el = tabEls.get(String(list[i].id));
+      if (!el || !el.isConnected) continue;
+      if (el.nextSibling !== anchor) box.insertBefore(el, anchor);
+      anchor = el;
+    }
+    tabs = list;
+  };
+  function activateTab(id){ send({cmd:'switchtab', value:String(id)}); }
+  function closeTab(id){ send({cmd:'closetab', value:String(id)}); }
+  // ---- drag tab per riordinare (gap visivo, commit a Rust sul drop) ----
+  let drag = null;
+  function tabDragStart(e, el, id){
+    if (e.button !== 0 || e.target.closest('.tabclose')) return;
+    const box = $('tabs');
+    const items = Array.from(box.querySelectorAll('.tab'));
+    if (items.length < 2) return;
+    e.preventDefault();
+    el.classList.remove('tabIn');
+    const brect = box.getBoundingClientRect();
+    const r0 = el.getBoundingClientRect();
+    drag = {
+      id: String(id), el, box,
+      startX: e.clientX, dx: 0, on: false,
+      origC: r0.left + r0.width / 2 - brect.left,
+      w: el.offsetWidth,
+      centers: items.map(n => {
+        const r = n.getBoundingClientRect();
+        return {id: n.dataset.tid, c: r.left + r.width / 2 - brect.left, el: n};
+      }),
+    };
+  }
+  function tabDragMove(e){
+    if (!drag) return;
+    drag.dx = e.clientX - drag.startX;
+    if (!drag.on && Math.abs(drag.dx) < 6) return;
+    if (!drag.on) {
+      drag.on = true;
+      drag.el.classList.add('dragging');
+      document.body.style.cursor = 'grabbing';
+    }
+    const dc = drag.origC + drag.dx;
+    drag.el.style.transform = 'translateX(' + drag.dx + 'px)';
+    drag.centers.forEach(s => {
+      if (s.el === drag.el) return;
+      let sh = 0;
+      if (drag.dx > 0 && s.c > drag.origC && s.c <= dc) sh = -drag.w;
+      else if (drag.dx < 0 && s.c < drag.origC && s.c >= dc) sh = drag.w;
+      s.el.classList.add('shift');
+      s.el.style.transform = sh ? ('translateX(' + sh + 'px)') : '';
+    });
+  }
+  function tabDragEnd(e){
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    document.body.style.cursor = '';
+    d.el.classList.remove('dragging');
+    d.el.style.transform = '';
+    d.centers.forEach(s => { s.el.classList.remove('shift'); s.el.style.transform = ''; });
+    if (!d.on) return; // era un click: onclick fa il suo corso
+    // Anti-click fantasma dopo il drop.
+    d.el.dataset.noclick = '1';
+    setTimeout(() => { delete d.el.dataset.noclick; }, 80);
+    // Ordine finale: gli altri ordinati per centro, trascinata al punto.
+    const dc = d.origC + d.dx;
+    const others = d.centers
+      .filter(s => s.el !== d.el && s.el.isConnected)
+      .sort((a, b) => a.c - b.c);
+    const pos = others.filter(s => s.c < dc).length;
+    const ids = others.map(s => s.id);
+    ids.splice(pos, 0, d.id);
+    ids.forEach(id => {
+      const n = tabEls.get(id);
+      if (n && n.isConnected) d.box.insertBefore(n, $('newtab'));
+    });
+    send({cmd:'taborder', value: ids.join(',')});
+    if (e && e.cancelable) e.preventDefault();
+  }
+  window.addEventListener('pointermove', tabDragMove, {passive:true});
+  window.addEventListener('pointerup', tabDragEnd);
+  window.addEventListener('pointercancel', () => tabDragEnd(null));
+  $('newtab').onclick = () => send({cmd:'newtab'});
+  $('newtab').innerHTML = PLUS_SVG;
+  window.setAddr = u => { if (document.activeElement !== $('addr')) $('addr').value = u || ''; };
+  window.focusAddr = () => { $('addr').focus(); $('addr').select(); };
+  window.setCollapsed = on => {
+    // Solo su cambio vero: evaluate ridondanti non devono far ripartire il morph.
+    const changed = (!!on) !== mini;
+    mini = !!on;
+    document.body.classList.toggle('mini', mini);
+    // In apertura riparti sempre da linee visibili.
+    if (!on) document.body.classList.remove('nolines');
+    // La tendina non sopravvive ai cambi stato.
+    if (window.closeEngineMenu) window.closeEngineMenu();
+    closeSettings();
+    closeSuggest();
+    if (changed) morphPill(!on);
+  };
+  // Visibilita` linee da scroll pagina (lenta in entrambe le direzioni).
+  window.setLines = on => { document.body.classList.toggle('nolines', !on); };
+  // Loading: da mini la pill cresce un po' e mostra avanzamento blu.
+  // Da espansa non cambia niente (resta tutto com'e`).
+  window.setLoading = (on, text) => {
+    document.body.classList.toggle('loading', !!on);
+    if (text != null) {
+      const a = $('addr');
+      if (a && document.activeElement !== a) a.value = text;
+    }
+  };
+  // Morph esplicito della pill (WAAPI) solo in apertura, dove il CSS
+  // da solo non si notava. In chiusura bastano squash CSS + lineIn.
+  // Finisce sugli stessi valori del CSS: nessun salto.
+  function morphPill(expanding){
+    if (!expanding) return;
+    const pill = document.querySelector('.pill');
+    if (!pill || !pill.animate) return;
+    try {
+      pill.animate([
+        {transform:'scaleY(.45)', opacity:.6},
+        {transform:'scaleY(1.03)', opacity:1, offset:.65},
+        {transform:'scaleY(1)', opacity:1}
+      ], {duration:550, easing:'cubic-bezier(.3,1.15,.4,1)'});
+    } catch(e){}
+  }
+  // Hover/focus rilevati dal thread nativo (ground truth): qui solo focus,
+  // che apre la barra anche a mouse lontano (tab nel campo). Niente
+  // mouseenter/leave: quelli fantasma thrasciavano gli stati.
+  $('addr').addEventListener('focus', () => { send({cmd:'focusin'}); if (mini) send({cmd:'expand'}); });
+  $('addr').addEventListener('blur', () => { send({cmd:'focusout'}); });
+  // Trascina dalle zone vuote SOLO se ti muovi davvero (click semplice
+  // non deve mai entrare nel loop modale di move: incastrava la barra).
+  // Doppio click = massimizza.
+  let dragArmed = false, dragSent = false, dragX = 0, dragY = 0;
+  document.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    // Tendina aperta: il click la chiude e non trascina.
+    if (menuOpen) { closeEngineMenu(); return; }
+    if (e.target.closest('button,input,.tab')) return;
+    dragArmed = true; dragSent = false; dragX = e.clientX; dragY = e.clientY;
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragArmed || dragSent) return;
+    if (Math.hypot(e.clientX - dragX, e.clientY - dragY) > 4) {
+      dragSent = true;
+      send({cmd:'drag'});
+    }
+  });
+  document.addEventListener('mouseup', () => {
+    // Dopo un vero drag riapplica lo stato (heal anti-incastro).
+    if (dragArmed && dragSent) send({cmd:'dragend'});
+    dragArmed = false; dragSent = false;
+  });
+  document.addEventListener('dblclick', e => {
+    if (e.target.closest('button,input,.tab')) return;
+    send({cmd:'maxtoggle'});
+  });
+</script>
+</body></html>
