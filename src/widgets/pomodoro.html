@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Pomodoro widget</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+  href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap"
+  rel="stylesheet"
+>
+
+<style>
+  *{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+  }
+
+  :root{
+    --widget-size:170px;
+  }
+
+  html,
+  body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  #widget{
+    position:relative;
+
+    width:var(--widget-size);
+    height:var(--widget-size);
+
+    border-radius:16%;
+    overflow:hidden;
+
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+
+    /* vetro interno: parte spento al boot, dissolve dentro su glassIn */
+    -webkit-backdrop-filter:
+      blur(0px)
+      saturate(1);
+    backdrop-filter:
+      blur(0px)
+      saturate(1);
+    transition:
+      -webkit-backdrop-filter .6s ease,
+      backdrop-filter .6s ease;
+
+    border:0;
+
+    box-shadow:
+      0 4px 14px
+      rgba(0,0,0,.045);
+
+    transform:translateZ(0);
+
+    cursor:pointer;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  #widget.glass{
+    -webkit-backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+    backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+  }
+
+  #widget::before{
+    content:'';
+
+    position:absolute;
+    inset:0;
+
+    border-radius:inherit;
+
+    pointer-events:none;
+
+    background:
+      radial-gradient(
+        circle at 28% 12%,
+        rgba(255,255,255,.12),
+        transparent 46%
+      );
+
+    opacity:.6;
+  }
+
+  #pomo{
+    position:absolute;
+    inset:0;
+
+    z-index:2;
+
+    display:flex;
+    flex-direction:column;
+
+    align-items:center;
+    justify-content:center;
+
+    gap:calc(var(--widget-size) * .02);
+  }
+
+  #ring{
+    position:relative;
+
+    width:calc(var(--widget-size) * .68);
+    height:calc(var(--widget-size) * .68);
+  }
+
+  #ring svg{
+    width:100%;
+    height:100%;
+    display:block;
+
+    transform:rotate(-90deg);
+  }
+
+  #ring .bg{
+    stroke:rgba(255,255,255,.14);
+  }
+
+  #ring .fg{
+    stroke:#fff;
+
+    stroke-linecap:round;
+
+    transition:stroke-dashoffset .3s linear;
+  }
+
+  #ring.break .fg{
+    stroke:rgba(255,82,76,.85);
+  }
+
+  #time{
+    position:absolute;
+    inset:0;
+
+    display:flex;
+
+    align-items:center;
+    justify-content:center;
+
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .20);
+
+    line-height:1;
+
+    font-weight:600;
+
+    letter-spacing:.01em;
+
+    color:
+      rgba(255,255,255,.88);
+
+    font-variant-numeric:
+      tabular-nums;
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    cursor:pointer;
+  }
+
+  #dots{
+    display:flex;
+
+    gap:calc(var(--widget-size) * .025);
+  }
+
+  #dots i{
+    width:calc(var(--widget-size) * .028);
+    height:calc(var(--widget-size) * .028);
+
+    border-radius:50%;
+
+    background:rgba(255,255,255,.18);
+  }
+
+  #dots i.on{
+    background:#fff;
+  }
+
+  #dots.break i.on{
+    background:rgba(255,82,76,.85);
+  }
+
+  #ctl{
+    display:flex;
+
+    gap:calc(var(--widget-size) * .04);
+  }
+
+  #ctl button{
+    width:calc(var(--widget-size) * .13);
+    height:calc(var(--widget-size) * .13);
+
+    border-radius:50%;
+    border:0;
+
+    background:rgba(255,255,255,.10);
+    color:rgba(255,255,255,.85);
+
+    cursor:pointer;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    padding:0;
+  }
+
+  #ctl button:hover{
+    background:rgba(255,255,255,.18);
+    color:#fff;
+  }
+
+  #ctl svg{
+    width:55%;
+    height:55%;
+    display:block;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="widget" title="Pomodoro: clicca per avvio/pausa, doppio click per reset">
+
+  <div id="pomo">
+
+    <div id="ring">
+      <svg viewBox="0 0 100 100">
+        <circle class="bg" cx="50" cy="50" r="44" fill="none" stroke-width="6"/>
+        <circle class="fg" id="arc" cx="50" cy="50" r="44" fill="none" stroke-width="6"
+          stroke-dasharray="276.5" stroke-dashoffset="0"/>
+      </svg>
+      <div id="time">25:00</div>
+    </div>
+
+    <div id="dots"><i></i><i></i><i></i><i></i></div>
+
+    <div id="ctl">
+      <button id="bPlay" title="Avvia/Pausa"></button>
+      <button id="bSkip" title="Fase successiva"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5v11l7-5.5zM11 2.5h2.5v11H11z"/></svg></button>
+      <button id="bReset" title="Azzera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3"/></svg></button>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+(() => {
+
+  const BREAK = 5 * 60;
+
+  const CIRC = 2 * Math.PI * 44;
+
+  const widgetEl =
+    document.getElementById(
+      'widget'
+    );
+
+  const ringEl =
+    document.getElementById(
+      'ring'
+    );
+
+  const arcEl =
+    document.getElementById(
+      'arc'
+    );
+
+  const timeEl =
+    document.getElementById(
+      'time'
+    );
+
+  const dotsEl =
+    Array.from(
+      document.querySelectorAll('#dots i')
+    );
+
+  const bPlayEl =
+    document.getElementById(
+      'bPlay'
+    );
+
+  const SVG_PLAY =
+    '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 2.5v11l8-5.5z"/></svg>';
+
+  const SVG_PAUSE =
+    '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
+
+
+  let mode = 'focus';
+  let total = 25 * 60;
+  let left = 25 * 60;
+  let running = false;
+  let endAt = 0;
+  let sessions = 0;
+  let timer = null;
+
+  const PRESETS = [15, 25, 45, 60];
+  let presetIdx = 1;
+
+
+  function fmt(s){
+    s = Math.max(0, Math.ceil(s));
+
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+
+    return (
+      String(m).padStart(2, '0')
+      + ':'
+      + String(r).padStart(2, '0')
+    );
+  }
+
+
+  function paint(){
+    timeEl.textContent = fmt(left);
+
+    arcEl.style.strokeDashoffset =
+      String(CIRC * (1 - left / total));
+
+    const br = mode === 'break';
+
+    ringEl.classList.toggle('break', br);
+
+    document.getElementById('dots').classList.toggle('break', br);
+
+    bPlayEl.innerHTML = running ? SVG_PAUSE : SVG_PLAY;
+
+    dotsEl.forEach((d, i) => {
+      d.classList.toggle('on', i < sessions);
+    });
+  }
+
+
+  function chime(){
+    try {
+      const AC =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (!AC) return;
+
+      const ac = new AC();
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+
+      o.type = 'sine';
+      o.frequency.value = 880;
+
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.6);
+
+      o.connect(g);
+      g.connect(ac.destination);
+
+      o.start();
+      o.stop(ac.currentTime + 0.65);
+    } catch(_){}
+  }
+
+
+  function advance(){
+    if (mode === 'focus') {
+      sessions = Math.min(4, sessions + 1);
+
+      mode = 'break';
+      total = BREAK;
+    } else {
+      mode = 'focus';
+      total = PRESETS[presetIdx] * 60;
+
+      if (sessions >= 4) sessions = 0;
+    }
+
+    left = total;
+
+    if (running) start();
+    else paint();
+  }
+
+
+  function tick(){
+    left = Math.max(0, (endAt - Date.now()) / 1000);
+
+    if (left <= 0) {
+      stop();
+
+      chime();
+      advance();
+
+      start();
+    }
+
+    paint();
+  }
+
+
+  function start(){
+    running = true;
+
+    endAt = Date.now() + left * 1000;
+
+    clearInterval(timer);
+
+    timer = setInterval(tick, 250);
+
+    paint();
+  }
+
+
+  function stop(){
+    running = false;
+
+    clearInterval(timer);
+
+    paint();
+  }
+
+
+  function resetAll(){
+    stop();
+
+    mode = 'focus';
+    total = PRESETS[presetIdx] * 60;
+    left = total;
+    sessions = 0;
+
+    paint();
+  }
+
+
+  // Click sul tempo (da fermo): cicla durata focus 15/25/45/60.
+  timeEl.title = 'Durata focus: clicca per cambiare';
+  timeEl.addEventListener('click', e => {
+    e.stopPropagation();
+    if (running) return;
+    presetIdx = (presetIdx + 1) % PRESETS.length;
+    total = PRESETS[presetIdx] * 60;
+    left = total;
+    paint();
+  });
+
+  function toggle(){
+    if (running) stop();
+    else start();
+  }
+
+
+  bPlayEl.addEventListener('click', e => {
+    e.stopPropagation();
+    toggle();
+  });
+
+  document.getElementById('bSkip').addEventListener('click', e => {
+    e.stopPropagation();
+    advance();
+  });
+
+  document.getElementById('bReset').addEventListener('click', e => {
+    e.stopPropagation();
+    resetAll();
+  });
+
+  widgetEl.addEventListener('click', toggle);
+
+  widgetEl.addEventListener('dblclick', e => {
+    e.preventDefault();
+
+    resetAll();
+  });
+
+
+  paint();
+
+})();
+</script>
+<script>
+  // Vetro interno: parte spento e dissolve dentro su glassIn della home.
+  (function(){
+    const w = document.getElementById('widget');
+    const on = () => w.classList.add('glass');
+    window.addEventListener('message', e => {
+      if (e && e.data && e.data.cmd === 'glassIn') on();
+    });
+    setTimeout(on, 6000);
+  })();
+  // Scala tutto con l'iframe (resize da edit mode home).
+  (function(){
+    const ro = new ResizeObserver(es => {
+      const r = document.body.getBoundingClientRect();
+      const s = Math.max(96, Math.min(r.width, r.height));
+      document.documentElement.style.setProperty('--widget-size', s + 'px');
+    });
+    ro.observe(document.body);
+  })();
+</script>
+
+</body>
+</html>
