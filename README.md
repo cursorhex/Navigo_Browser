@@ -4,6 +4,8 @@ A small web browser for Windows built with Rust, [tao](https://github.com/tauri-
 
 The toolbar sits on a native DWM blur window, while the actual UI is rendered in HTML. This keeps text crisp and still gives the bar a real glass backdrop.
 
+![Screenshot](.github/screenshot.png)
+
 ## Features
 
 - Tabbed browsing with a compact toolbar
