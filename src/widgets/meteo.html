@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Weather widget</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+  href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap"
+  rel="stylesheet"
+>
+
+<style>
+  *{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+  }
+
+  :root{
+    --widget-size:170px;
+  }
+
+  html,
+  body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  #widget{
+    position:relative;
+
+    width:var(--widget-size);
+    height:var(--widget-size);
+
+    border-radius:16%;
+    overflow:hidden;
+
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255,255,255,.16) 0%,
+        rgba(255,255,255,.10) 48%,
+        rgba(255,255,255,.06) 100%
+      );
+
+    /* vetro interno: parte spento al boot, dissolve dentro su glassIn */
+    -webkit-backdrop-filter:
+      blur(0px)
+      saturate(1);
+    backdrop-filter:
+      blur(0px)
+      saturate(1);
+    transition:
+      -webkit-backdrop-filter .6s ease,
+      backdrop-filter .6s ease;
+
+    border:0;
+
+    box-shadow:
+      0 4px 14px
+      rgba(0,0,0,.045);
+
+    transform:translateZ(0);
+  }
+
+  #widget.glass{
+    -webkit-backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+    backdrop-filter:
+      blur(10px)
+      saturate(1.12);
+  }
+
+  #widget::before{
+    content:'';
+
+    position:absolute;
+    inset:0;
+
+    border-radius:inherit;
+
+    pointer-events:none;
+
+    background:
+      radial-gradient(
+        circle at 28% 12%,
+        rgba(255,255,255,.12),
+        transparent 46%
+      );
+
+    opacity:.6;
+  }
+
+  #meteo{
+    position:absolute;
+    inset:0;
+
+    z-index:2;
+
+    display:flex;
+    flex-direction:column;
+
+    align-items:center;
+    justify-content:center;
+
+    gap:calc(var(--widget-size) * .02);
+  }
+
+  #city{
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .10);
+
+    line-height:1;
+
+    font-weight:600;
+
+    letter-spacing:.02em;
+
+    color:
+      rgba(255,255,255,.42);
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    white-space:nowrap;
+
+    max-width:92%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  #icon{
+    width:calc(var(--widget-size) * .30);
+    height:calc(var(--widget-size) * .30);
+
+    color:rgba(255,255,255,.85);
+  }
+
+  #icon svg{
+    width:100%;
+    height:100%;
+    display:block;
+  }
+
+  #temp{
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .30);
+
+    line-height:.9;
+
+    font-weight:600;
+
+    letter-spacing:
+      calc(var(--widget-size) * -.032);
+
+    color:
+      rgba(255,255,255,.88);
+
+    font-variant-numeric:
+      tabular-nums;
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    white-space:nowrap;
+  }
+
+  #cond{
+    font-family:
+      "Manrope",
+      sans-serif;
+
+    font-size:
+      calc(var(--widget-size) * .085);
+
+    line-height:1;
+
+    font-weight:600;
+
+    color:
+      rgba(255,255,255,.42);
+
+    font-style:normal;
+
+    font-synthesis:none;
+
+    white-space:nowrap;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="widget">
+
+  <div id="meteo">
+
+    <div id="city">—</div>
+
+    <div id="icon"></div>
+
+    <div id="temp">--°</div>
+
+    <div id="cond">—</div>
+
+  </div>
+
+</div>
+
+<script>
+(() => {
+
+  const cityEl =
+    document.getElementById(
+      'city'
+    );
+
+  const iconEl =
+    document.getElementById(
+      'icon'
+    );
+
+  const tempEl =
+    document.getElementById(
+      'temp'
+    );
+
+  const condEl =
+    document.getElementById(
+      'cond'
+    );
+
+
+  const ICONS = {
+
+    sun: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="9"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M37.4 10.6l-4.2 4.2M14.8 33.2l-4.2 4.2"/></svg>',
+
+    part: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="16" r="7"/><path d="M18 3v4M5 16h4M8.8 6.8l2.8 2.8M27.2 6.8l-2.8 2.8M14 34h16a7 7 0 0 0 1.5-13.8A10 10 0 0 0 12 22a6 6 0 0 0 2 12z"/></svg>',
+
+    cloud: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 36h20a8 8 0 0 0 1.6-15.8A12 12 0 0 0 10 22a7 7 0 0 0 2 14z"/></svg>',
+
+    fog: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M10 18h28M12 25h24M10 32h28M14 39h20"/></svg>',
+
+    rain: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 28h20a8 8 0 0 0 1.6-15.8A12 12 0 0 0 10 14a7 7 0 0 0 2 14z"/><path d="M16 36l-2 5M24 36l-2 5M32 36l-2 5"/></svg>',
+
+    snow: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 28h20a8 8 0 0 0 1.6-15.8A12 12 0 0 0 10 14a7 7 0 0 0 2 14z"/><path d="M17 37l.1 0M24 39l.1 0M31 37l.1 0M20 42l.1 0M28 42l.1 0"/></svg>',
+
+    storm: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 26h20a8 8 0 0 0 1.6-15.8A12 12 0 0 0 10 12a7 7 0 0 0 2 14z"/><path d="M24 28l-6 10h5l-3 7 9-12h-5l4-5z"/></svg>',
+
+  };
+
+
+  // WMO weather codes -> [icona, etichetta].
+  function wmo(code){
+    if (code === 0) return ['sun', 'Sereno'];
+    if (code <= 2) return ['part', 'Variabile'];
+    if (code === 3) return ['cloud', 'Nuvoloso'];
+    if (code <= 48) return ['fog', 'Nebbia'];
+    if (code <= 67) return ['rain', 'Pioggia'];
+    if (code <= 77) return ['snow', 'Neve'];
+    if (code <= 82) return ['rain', 'Rovesci'];
+    if (code <= 86) return ['snow', 'Neve'];
+    return ['storm', 'Temporale'];
+  }
+
+
+  function render(city, temp, code){
+    cityEl.textContent = city || '—';
+
+    tempEl.textContent =
+      (temp === null || temp === undefined)
+        ? '--°'
+        : Math.round(temp) + '°';
+
+    const [icon, label] = wmo(code || 0);
+
+    iconEl.innerHTML = ICONS[icon] || ICONS.sun;
+
+    condEl.textContent = label;
+
+    try {
+      localStorage.setItem(
+        '__sw_meteo',
+        JSON.stringify(
+          {
+            city,
+            temp,
+            code,
+            ts: Date.now(),
+          }
+        )
+      );
+    } catch(_){}
+  }
+
+
+  function paintCached(){
+    try {
+      const c =
+        JSON.parse(
+          localStorage.getItem('__sw_meteo') || 'null'
+        );
+
+      if (c) render(c.city, c.temp, c.code);
+    } catch(_){}
+  }
+
+
+  async function locate(){
+    try {
+      const c =
+        JSON.parse(
+          localStorage.getItem('__sw_geo') || 'null'
+        );
+
+      if (
+        c &&
+        typeof c.lat === 'number' &&
+        Date.now() - (c.ts || 0) < 30 * 86400000
+      ) {
+        return c;
+      }
+    } catch(_){}
+
+    try {
+      const r =
+        await fetch('https://ipapi.co/json/');
+
+      const j =
+        await r.json();
+
+      if (
+        typeof j.latitude === 'number' &&
+        typeof j.longitude === 'number'
+      ) {
+        const c = {
+          lat: j.latitude,
+          lon: j.longitude,
+          city: j.city || '',
+          ts: Date.now(),
+        };
+
+        try {
+          localStorage.setItem('__sw_geo', JSON.stringify(c));
+        } catch(_){}
+
+        return c;
+      }
+    } catch(_){}
+
+    return {lat: 45.4642, lon: 9.19, city: 'Milano'};
+  }
+
+
+  async function update(){
+    try {
+      const g = await locate();
+
+      const u =
+        'https://api.open-meteo.com/v1/forecast'
+        + '?latitude=' + g.lat
+        + '&longitude=' + g.lon
+        + '&current=temperature_2m,weather_code'
+        + '&timezone=auto';
+
+      const r = await fetch(u);
+
+      const j = await r.json();
+
+      const cur = j && j.current;
+
+      if (!cur) return;
+
+      render(
+        g.city || '—',
+        cur.temperature_2m,
+        cur.weather_code
+      );
+    } catch(_){}
+  }
+
+
+  paintCached();
+
+  update();
+
+
+  setInterval(
+    update,
+    15 * 60000
+  );
+
+})();
+</script>
+<script>
+  // Vetro interno: parte spento e dissolve dentro su glassIn della home.
+  (function(){
+    const w = document.getElementById('widget');
+    const on = () => w.classList.add('glass');
+    window.addEventListener('message', e => {
+      if (e && e.data && e.data.cmd === 'glassIn') on();
+    });
+    setTimeout(on, 6000);
+  })();
+  // Scala tutto con l'iframe (resize da edit mode home).
+  (function(){
+    const ro = new ResizeObserver(es => {
+      const r = document.body.getBoundingClientRect();
+      const s = Math.max(96, Math.min(r.width, r.height));
+      document.documentElement.style.setProperty('--widget-size', s + 'px');
+    });
+    ro.observe(document.body);
+  })();
+</script>
+
+</body>
+</html>
