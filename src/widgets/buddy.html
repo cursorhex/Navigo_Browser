@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy — mouth stretch reaction</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  body {
+    display: grid;
+    place-items: center;
+  }
+
+  #buddy {
+    width: min(94vw, 1041px);
+    height: min(94vh, 983px);
+    display: block;
+    user-select: none;
+    touch-action: none;
+    overflow: visible;
+    cursor: pointer;
+  }
+
+  #happyEyes {
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+
+<svg id="buddy"
+     viewBox="0 0 1041 983"
+     fill="none"
+     xmlns="http://www.w3.org/2000/svg"
+     role="img"
+     aria-label="Buddy interattivo">
+
+  <g id="body">
+    <path d="M15.0002 758.004C220.874 576.33 352.993 518.479 629.5 523.004C854.19 552.645 938.966 619.795 1025 819.504"
+          stroke="white" stroke-width="30" stroke-linecap="round"/>
+    <path d="M208 764.004C209.596 761.298 29.7142 774.597 19.0002 857.504C8.28629 940.411 103.823 970.082 228.5 967.504C305.958 962.381 337.491 946.902 371.668 919.172C386.281 907.316 397.85 891.351 400.818 872.768C406.365 838.033 390.336 824.88 356.5 810.004"
+          stroke="white" stroke-width="30" stroke-linecap="round"/>
+    <path d="M1025.5 821.95C975.431 769.037 930.187 736.504 846.174 736.504C762.161 736.504 686.5 785.473 686.5 875.916C686.5 966.358 846.652 991.965 1010.76 923.885"
+          stroke="white" stroke-width="30" stroke-linecap="round"/>
+  </g>
+
+  <g id="headFlip">
+    <g id="headShell">
+      <path d="M359.034 377.504C413.483 474.825 479.048 501.555 621 518.004C695.059 517.009 735.793 512.06 788.494 494.859C800.803 490.841 812.272 484.452 822.066 475.982C876.292 429.085 892.054 392.938 900.188 333.62C901.516 323.939 901.33 314.073 899.948 304.4C888.224 222.346 879.36 191.567 807 114.004C733.505 35.2248 670.268 16.5263 569.989 18.6428C561.7 18.8177 553.433 19.9997 545.429 22.1594C488.295 37.5746 453.299 54.6834 404.612 102.747C397.146 110.118 390.888 118.687 386.057 127.999C342.186 212.554 336.289 264.404 347.716 343.621C349.428 355.487 353.18 367.041 359.034 377.504Z"
+            stroke="white" stroke-width="30"/>
+      <path d="M985.129 29.2718C993.009 26.7152 997.325 18.2547 994.768 10.3748C992.211 2.49492 983.751 -1.82043 975.871 0.736218L980.5 15.004L985.129 29.2718ZM342.5 222.004L347.129 236.272L985.129 29.2718L980.5 15.004L975.871 0.736218L337.871 207.736L342.5 222.004Z"
+            fill="white"/>
+    </g>
+
+    <g id="faceBase">
+      <g id="noseGroup">
+        <path id="nose" d="M652.5 222.004L712 294.504L641.5 328.004"
+              stroke="white" stroke-width="30" stroke-linecap="round"/>
+      </g>
+
+      <g id="mouthGroup">
+        <path id="mouth"
+              d="M617 399.004 C670.156 402.715 723.163 404.415 773.5 369.004"
+              stroke="white" stroke-width="30" stroke-linecap="round"/>
+      </g>
+
+      <g id="eyesGroup">
+        <circle id="eyeLeft" cx="559" cy="257.504" r="25" fill="white"/>
+        <circle id="eyeRight" cx="737" cy="214.504" r="25" fill="white"/>
+
+        <g id="happyEyes"
+           fill="none"
+           stroke="white"
+           stroke-width="24"
+           stroke-linecap="round">
+          <path d="M532 263 Q559 232 586 263"/>
+          <path d="M710 220 Q737 189 764 220"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
+
+<script>
+(() => {
+  const svg = document.getElementById("buddy");
+  const headFlip = document.getElementById("headFlip");
+  const headShell = document.getElementById("headShell");
+  const faceBase = document.getElementById("faceBase");
+  const noseGroup = document.getElementById("noseGroup");
+  const mouthGroup = document.getElementById("mouthGroup");
+  const mouth = document.getElementById("mouth");
+  const happyEyes = document.getElementById("happyEyes");
+  const eyeLeft = document.getElementById("eyeLeft");
+  const eyeRight = document.getElementById("eyeRight");
+
+  const VIEW_W = 1041;
+  const VIEW_H = 983;
+
+  const HEAD_CX = 622;
+  const HEAD_CY = 280;
+
+  const MAX_HEAD_X = 17;
+  const MAX_HEAD_Y = 9;
+  const MAX_HEAD_ROT = 5;
+
+  const MAX_FACE_X = 20;
+  const MAX_FACE_Y = 17;
+
+  const MAX_EYE_X = 28;
+  const MAX_EYE_Y = 14;
+
+  const POINTER_SMOOTH = 0.145;
+  const FLIP_SMOOTH = 0.048;
+
+  const MAX_NOSE_X = 9;
+  const MAX_NOSE_Y = 2;
+
+  // Stessa struttura SVG (M + C), quindi possiamo interpolare davvero il path.
+  const MOUTH_NORMAL = [
+    617, 399.004,
+    670.156, 402.715,
+    723.163, 404.415,
+    773.5, 369.004
+  ];
+
+  // Più larga ai lati e più curva: si vede proprio allungarsi.
+  const MOUTH_HAPPY = [
+    590, 383,
+    635, 442,
+    748, 447,
+    808, 345
+  ];
+
+  const MOUTH_MORPH_SMOOTH = 0.13;
+
+  let targetX = 0;
+  let targetY = 0;
+  let currentX = 0;
+  let currentY = 0;
+
+  let targetFlip = 1;
+  let currentFlip = 1;
+
+  // Boost sguardo (pill aperta): moltiplica occhi/naso/bocca/testa.
+  let gazeBoost = 1;
+
+  let reactionTarget = 0;
+  let reactionAmount = 0;
+  let reactionTimer = null;
+  let reactionKick = 0;
+
+  function clientToSvg(clientX, clientY) {
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+
+    const ctm = svg.getScreenCTM();
+
+    return ctm
+      ? pt.matrixTransform(ctm.inverse())
+      : { x: HEAD_CX, y: HEAD_CY };
+  }
+
+  function normalizeAxis(delta, negativeRoom, positiveRoom) {
+    const room = delta < 0 ? negativeRoom : positiveRoom;
+    const linear = delta / room;
+
+    const sign = Math.sign(linear);
+    const amount = Math.abs(linear);
+
+    if (amount <= 1) {
+      return sign * Math.pow(amount, 0.88);
+    }
+
+    return sign * (1 + Math.log1p(amount - 1) * 0.65);
+  }
+
+  function updatePointer(clientX, clientY) {
+    const p = clientToSvg(clientX, clientY);
+
+    const dx = p.x - HEAD_CX;
+    const dy = p.y - HEAD_CY;
+
+    targetX = normalizeAxis(dx, HEAD_CX, VIEW_W - HEAD_CX);
+    targetY = normalizeAxis(dy, HEAD_CY, VIEW_H - HEAD_CY);
+
+    targetFlip = p.x < HEAD_CX ? -1 : 1;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(t) {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  }
+
+  function reactHappy() {
+    reactionTarget = 1;
+    reactionKick = 1;
+
+    clearTimeout(reactionTimer);
+    reactionTimer = setTimeout(() => {
+      reactionTarget = 0;
+    }, 700);
+  }
+
+  function updateMouth() {
+    reactionAmount += (reactionTarget - reactionAmount) * MOUTH_MORPH_SMOOTH;
+
+    const t = smoothstep(reactionAmount);
+    const p = MOUTH_NORMAL.map((v, i) => lerp(v, MOUTH_HAPPY[i], t));
+
+    mouth.setAttribute(
+      "d",
+      `M${p[0].toFixed(3)} ${p[1].toFixed(3)} ` +
+      `C${p[2].toFixed(3)} ${p[3].toFixed(3)} ` +
+      `${p[4].toFixed(3)} ${p[5].toFixed(3)} ` +
+      `${p[6].toFixed(3)} ${p[7].toFixed(3)}`
+    );
+
+    // Crossfade occhi sincronizzato con la deformazione della bocca.
+    happyEyes.style.opacity = t.toFixed(3);
+    eyeLeft.style.opacity = (1 - t).toFixed(3);
+    eyeRight.style.opacity = (1 - t).toFixed(3);
+  }
+
+  function animate() {
+    currentX += (targetX - currentX) * POINTER_SMOOTH;
+    currentY += (targetY - currentY) * POINTER_SMOOTH;
+    currentFlip += (targetFlip - currentFlip) * FLIP_SMOOTH;
+
+    reactionKick *= 0.86;
+    // Mentre sei sopra, il sorriso si riaccende da solo.
+    if (hoverInside && reactionTarget === 0 && reactionAmount < 0.02) reactHappy();
+    updateMouth();
+    // A pill aperta la bocca scende un po` (sguardo basso).
+    mouthGroup.setAttribute(
+      "transform",
+      `translate(0 ${((gazeBoost > 1 ? (gazeBoost - 1) * 14 : 0)).toFixed(2)})`
+    );
+
+    headFlip.setAttribute(
+      "transform",
+      `translate(${HEAD_CX} 0) scale(${currentFlip.toFixed(4)} 1) translate(${-HEAD_CX} 0)`
+    );
+
+    const visualFlip = currentFlip >= 0 ? 1 : -1;
+
+    const headX = currentX * MAX_HEAD_X * visualFlip * gazeBoost;
+    const headY = currentY * MAX_HEAD_Y * gazeBoost - reactionKick * 8;
+    const headRot = currentX * MAX_HEAD_ROT * visualFlip * gazeBoost;
+
+    headShell.setAttribute(
+      "transform",
+      `translate(${headX.toFixed(2)} ${headY.toFixed(2)}) rotate(${headRot.toFixed(2)} ${HEAD_CX} ${HEAD_CY})`
+    );
+
+    const faceX = currentX * MAX_FACE_X * visualFlip * gazeBoost;
+    const faceY = currentY * MAX_FACE_Y * gazeBoost - reactionKick * 5;
+
+    faceBase.setAttribute(
+      "transform",
+      `translate(${faceX.toFixed(2)} ${faceY.toFixed(2)})`
+    );
+
+    const eyeX = currentX * MAX_EYE_X * visualFlip * gazeBoost;
+    const eyeY = currentY * MAX_EYE_Y * gazeBoost;
+
+    // Naso: classico quando la pill e` chiusa; tra gli occhi (un filo sopra)
+    // quando guarda in basso a pill aperta.
+    const noseX = gazeBoost > 1 ? eyeX : currentX * MAX_NOSE_X * visualFlip;
+    const noseY = gazeBoost > 1 ? eyeY - 10 : currentY * MAX_NOSE_Y;
+
+    noseGroup.setAttribute(
+      "transform",
+      `translate(${noseX.toFixed(2)} ${noseY.toFixed(2)})`
+    );
+
+    eyeLeft.setAttribute(
+      "transform",
+      `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`
+    );
+
+    eyeRight.setAttribute(
+      "transform",
+      `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`
+    );
+
+    happyEyes.setAttribute(
+      "transform",
+      `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`
+    );
+
+  // Modalita` statica (?static=1): solo testa in posa neutra, niente loop.
+  // Usata come emblema nello splash di boot.
+  if (location.search.includes('static')) {
+    document.getElementById('body').style.display = 'none';
+    svg.setAttribute('viewBox', '330 0 580 540');
+  } else {
+    requestAnimationFrame(animate);
+  }
+  }
+
+  // Click su buddy: apre/chiude il menu fumetto (la home lo posiziona).
+  svg.addEventListener("pointerdown", e => {
+    updatePointer(e.clientX, e.clientY);
+    try {
+      window.parent.postMessage({cmd:'buddytoggle'}, '*');
+    } catch(_){}
+  });
+
+  // Sorriso su hover (ingresso): resta mentre sei sopra, via quando esci.
+  let hoverInside = false;
+  function hoverCheck(x, y) {
+    const inside =
+      x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+    if (inside && !hoverInside) reactHappy();
+    hoverInside = inside;
+  }
+  window.addEventListener(
+    "pointermove",
+    e => {
+      updatePointer(e.clientX, e.clientY);
+      hoverCheck(e.clientX, e.clientY);
+    },
+    { passive: true }
+  );
+
+  window.addEventListener("message", e => {
+    const d = e && e.data;
+
+    if (
+      d &&
+      d.cmd === "pointer" &&
+      typeof d.x === "number" &&
+      typeof d.y === "number"
+    ) {
+      updatePointer(d.x, d.y);
+      hoverCheck(d.x, d.y);
+    }
+
+    if (d && d.cmd === "react") {
+      reactHappy();
+    }
+
+    if (d && d.cmd === "gaze") {
+      gazeBoost = typeof d.v === "number" ? d.v : 1;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    targetX = 0;
+    targetY = 0;
+    targetFlip = 1;
+  });
+
+  requestAnimationFrame(animate);
+})();
+</script>
+
+</body>
+</html>
